@@ -3,18 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>거제공고 기숙사 : 구관 4층의 비밀</title>
+  <title>거제공고 온라인 방탈출 : 10대 테마 아카이브</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --horror-red: #dc2626;
-      --horror-glow: rgba(220, 38, 38, 0.35);
-      --terminal-green: #10b981;
-    }
-
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -30,41 +24,12 @@
       user-select: none;
     }
 
-    .font-horror {
+    .font-display {
       font-family: 'Black Han Sans', sans-serif;
     }
 
     .font-mono-code {
       font-family: 'JetBrains Mono', monospace;
-    }
-
-    /* 공포 분위기 비네팅 및 깜빡임 효과 */
-    .horror-vignette {
-      background: radial-gradient(circle at 50% 30%, rgba(24, 24, 27, 0.4) 0%, rgba(5, 5, 7, 0.96) 90%);
-    }
-
-    @keyframes flicker {
-      0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
-        opacity: 1;
-        text-shadow: 0 0 12px rgba(220, 38, 38, 0.7);
-      }
-      20%, 24%, 55% {
-        opacity: 0.45;
-        text-shadow: none;
-      }
-    }
-
-    .animate-flicker {
-      animation: flicker 5s infinite;
-    }
-
-    @keyframes pulseRed {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4); }
-      50% { box-shadow: 0 0 18px 2px rgba(220, 38, 38, 0.6); }
-    }
-
-    .pulse-danger {
-      animation: pulseRed 2s infinite;
     }
 
     /* 스크롤바 커스텀 */
@@ -80,1484 +45,2797 @@
       border-radius: 9999px;
     }
 
-    /* 긁기 캔버스 터치 방지 */
+    /* 공포/긴장감 애니메이션 */
+    @keyframes flicker {
+      0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
+      20%, 24%, 55% { opacity: 0.55; }
+    }
+    .animate-flicker {
+      animation: flicker 5s infinite;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view {
+      animation: fadeSlideUp 0.28s ease-out forwards;
+    }
+
+    .keypad-btn:active {
+      transform: scale(0.92);
+    }
+
     #scratch-canvas {
       touch-action: none;
       cursor: crosshair;
-    }
-
-    /* 키패드 버튼 피드백 */
-    .keypad-btn:active {
-      transform: scale(0.93);
-      background-color: #dc2626;
-      color: #ffffff;
     }
   </style>
 </head>
 <body class="min-h-screen flex justify-center bg-zinc-950">
 
-  <!-- 모바일 퍼스트 중앙 컨테이너 -->
-  <div id="app-shell" class="w-full max-w-[480px] min-h-screen bg-[#09090b] border-x border-zinc-800/80 shadow-2xl flex flex-col relative overflow-hidden horror-vignette">
+  <!-- 모바일 퍼스트 중앙 앱 컨테이너 -->
+  <div id="app-shell" class="w-full max-w-[480px] min-h-screen bg-[#09090b] border-x border-zinc-800/80 shadow-2xl flex flex-col relative overflow-hidden">
 
-    <!-- 상단 공포 배경 스캔라인 데코 -->
-    <div class="pointer-events-none absolute inset-0 opacity-[0.04] bg-[linear-gradient(rgba(255,255,255,0.1)_1px,transparent_1px)] bg-[size:100%_3px] z-50"></div>
+    <!-- 스캔라인 배경 효과 -->
+    <div class="pointer-events-none absolute inset-0 opacity-[0.03] bg-[linear-gradient(rgba(255,255,255,0.1)_1px,transparent_1px)] bg-[size:100%_3px] z-50"></div>
 
-    <!-- 커스텀 알림 토스트 / 모달 (alert 대체) -->
-    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[90%] max-w-[430px] flex flex-col gap-2 pointer-events-none"></div>
+    <!-- 커스텀 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-[430px] flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- 힌트 확인 모달 -->
-    <div id="hint-modal" class="hidden fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-zinc-900 border border-red-900/60 rounded-2xl p-5 w-full max-w-[380px] shadow-2xl">
-        <div class="flex items-center gap-2 text-red-500 font-bold text-lg mb-2">
-          <span>⚠️</span>
-          <span>긴급 힌트 열람</span>
+    <!-- ==================== 모달 1: 힌트 확인 모달 ==================== -->
+    <div id="modal-hint" class="hidden fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-zinc-900 border border-amber-500/40 rounded-2xl p-5 w-full max-w-[390px] shadow-2xl animate-view">
+        <div class="flex items-center gap-2 text-amber-400 font-bold text-base mb-2">
+          <span>💡</span>
+          <span>단계 핵심 힌트 열람</span>
         </div>
-        <p id="hint-modal-desc" class="text-sm text-zinc-300 leading-relaxed mb-4">
-          힌트를 확인하면 팀 제한 시간에서 <strong class="text-red-400">30초가 차감</strong>됩니다. 정말 확인하시겠습니까?
+        <p class="text-xs text-zinc-300 leading-relaxed mb-3">
+          힌트를 열람하면 팀 제한 시간에서 <strong class="text-red-400">30초가 차감</strong>됩니다. 계속하시겠습니까?
         </p>
-        <div id="hint-content-box" class="hidden bg-zinc-950 border border-amber-500/40 rounded-xl p-3.5 mb-4 text-sm text-amber-200 leading-relaxed"></div>
+        <div id="hint-reveal-box" class="hidden bg-zinc-950 border border-amber-500/40 rounded-xl p-3.5 mb-4 text-xs sm:text-sm text-amber-200 leading-relaxed"></div>
         <div class="flex gap-2 justify-end">
-          <button id="hint-cancel-btn" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm font-medium transition">닫기</button>
-          <button id="hint-confirm-btn" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-bold transition">30초 차감 후 보기</button>
+          <button id="btn-hint-close" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold transition">닫기</button>
+          <button id="btn-hint-confirm" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition">30초 차감 후 보기</button>
         </div>
       </div>
     </div>
 
-    <!-- ==================== 1. 메인 홈 / 입장 화면 ==================== -->
-    <section id="view-home" class="flex-1 flex flex-col justify-between p-5 z-10">
-      <div class="pt-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-950/60 border border-red-800/50 text-red-400 text-xs font-semibold mb-3">
-          <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-          <span>테마 #01 · 공포/협동 · 제한시간 20분</span>
-        </div>
-        <h1 class="font-horror text-4xl sm:text-5xl text-zinc-100 tracking-tight leading-tight animate-flicker">
-          거제공고 기숙사
-        </h1>
-        <p class="text-red-500 font-bold text-sm mt-1 tracking-wide">
-          [ 구관 4층 : 자정의 점호 이후 ]
-        </p>
-        <p class="text-zinc-400 text-xs sm:text-sm mt-3 leading-relaxed bg-zinc-900/70 border border-zinc-800 rounded-xl p-3.5">
-          밤 12시 소등 종이 울린 뒤, 철문이 굳게 잠겼다. 각자의 스마트폰에 전송된 <strong>서로 다른 단서 조각</strong>을 조합해 7개의 봉인을 풀고 20분 안에 기숙사를 탈출하라.
-        </p>
-      </div>
-
-      <!-- 닉네임 및 입장 폼 -->
-      <div class="my-4 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-4">
-        <div>
-          <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">플레이어 닉네임 (학번/이름)</label>
-          <input id="input-nickname" type="text" maxlength="12" placeholder="예: 전기과2학년_김철수"
-            class="w-full px-3.5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 focus:outline-none text-sm text-white placeholder-zinc-600 transition" />
-        </div>
-
-        <!-- 모드 선택 탭 -->
-        <div>
-          <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">플레이 모드 선택</label>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" id="mode-team-btn" data-mode="team"
-              class="mode-select-btn py-2.5 px-3 rounded-xl border border-red-500 bg-red-950/40 text-white text-xs font-bold flex flex-col items-center gap-0.5 transition">
-              <span>👥 팀 대항전 (1~5인)</span>
-              <span class="text-[10px] text-red-300 font-normal">단서 분배 협업 플레이</span>
-            </button>
-            <button type="button" id="mode-solo-btn" data-mode="solo"
-              class="mode-select-btn py-2.5 px-3 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 text-xs font-bold flex flex-col items-center gap-0.5 transition">
-              <span>⏱️ 개인 기록전 (1인)</span>
-              <span class="text-[10px] text-zinc-500 font-normal">최단 시간 스피드런</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 팀 생성 버튼 -->
-        <button id="btn-create-room" class="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-red-950/50 transition flex items-center justify-center gap-2">
-          <span>🚪 새 방 만들기 (팀 코드 발급)</span>
-        </button>
-
-        <div class="relative flex items-center py-1">
-          <div class="flex-grow border-t border-zinc-800"></div>
-          <span class="flex-shrink mx-3 text-xs text-zinc-500">또는 팀 코드로 합류</span>
-          <div class="flex-grow border-t border-zinc-800"></div>
-        </div>
-
-        <!-- 팀 코드 참여 -->
-        <div class="flex gap-2">
-          <input id="input-room-code" type="text" maxlength="6" placeholder="6자리 코드 입력"
-            class="flex-1 px-3.5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 focus:outline-none text-center font-mono-code uppercase tracking-[0.2em] text-sm text-white placeholder-zinc-600" />
-          <button id="btn-join-room" class="px-5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition whitespace-nowrap">
-            입장하기
-          </button>
-        </div>
-      </div>
-
-      <!-- 하단 실시간 랭킹 & 연결 상태 -->
-      <div class="space-y-3 pb-2">
-        <button id="btn-open-leaderboard-home" class="w-full py-2.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-semibold flex items-center justify-center gap-2 transition">
-          <span>🏆 실시간 팀 대항전 & 개인 기록 명예의 전당</span>
-        </button>
-        <div class="flex items-center justify-between text-[11px] text-zinc-500 px-1">
-          <span id="connection-badge" class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-amber-500"></span> 서버 동기화 연결 중...
-          </span>
-          <span>OpenEscape 스타일 프로토타입</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 2. 대기실 (팀 코드 & 5인 슬롯) ==================== -->
-    <section id="view-lobby" class="hidden flex-1 flex flex-col justify-between p-5 z-10">
-      <div>
-        <div class="flex items-center justify-between mb-4">
-          <button id="btn-leave-lobby" class="text-xs text-zinc-400 hover:text-white flex items-center gap-1 bg-zinc-900 px-3 py-1.5 rounded-lg border border-zinc-800">
-            ← 나가기
-          </button>
-          <span id="lobby-mode-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-red-950/60 border border-red-800/50 text-red-400">
-            팀 대항전
-          </span>
-        </div>
-
-        <!-- 팀 코드 카드 -->
-        <div class="bg-zinc-900 border border-red-900/40 rounded-2xl p-4 text-center mb-4 relative overflow-hidden">
-          <p class="text-xs text-zinc-400 mb-1">팀원들에게 아래 입장 코드를 공유하세요 (최대 5명)</p>
-          <div class="flex items-center justify-center gap-3 my-1">
-            <span id="lobby-code-display" class="font-mono-code text-3xl sm:text-4xl font-bold tracking-[0.25em] text-red-500 select-all">
-              ------
-            </span>
-            <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 font-medium transition">
-              복사
-            </button>
-          </div>
-          <p class="text-[11px] text-zinc-500 mt-1">같은 코드로 입장하면 각자 다른 단서 화면이 배정됩니다.</p>
-        </div>
-
-        <!-- 참가자 슬롯 (1~5번 역할) -->
-        <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider">접속 중인 탐사 대원 (<span id="lobby-player-count">1</span>/5)</h3>
-          <span class="text-[11px] text-emerald-400">● 실시간 동기화 중</span>
-        </div>
-
-        <div id="lobby-player-list" class="space-y-2">
-          <!-- JS로 5개 슬롯 렌더링 -->
-        </div>
-      </div>
-
-      <!-- 하단 시작 버튼 -->
-      <div class="pt-4 space-y-2">
-        <div class="bg-zinc-900/80 border border-zinc-800 rounded-xl p-3 text-xs text-zinc-400 leading-relaxed">
-          💡 <strong>협업 팁:</strong> 혼자 테스트할 때도 게임 화면 상단의 <strong>[시점 전환(P1~P5)]</strong> 버튼을 누르면 모든 팀원의 단서를 직접 확인할 수 있습니다.
-        </div>
-        <button id="btn-start-game" class="w-full py-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-base shadow-lg shadow-red-950/60 transition pulse-danger">
-          🚨 기숙사 봉인 탐사 시작 (20:00)
-        </button>
-      </div>
-    </section>
-
-    <!-- ==================== 3. 메인 게임 플레이 화면 ==================== -->
-    <section id="view-game" class="hidden flex-1 flex flex-col h-screen max-h-screen z-10">
-      <!-- 상단 HUD: 타이머, 진행 단계, 힌트 -->
-      <header class="bg-zinc-950/95 border-b border-zinc-800 px-4 py-3 shrink-0">
-        <div class="flex items-center justify-between mb-2">
+    <!-- ==================== 모달 2: 실시간 랭킹 현황판 모달 ==================== -->
+    <div id="modal-ranking" class="hidden fixed inset-0 z-[90] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-zinc-900 border border-zinc-700 rounded-2xl p-5 w-full max-w-[420px] max-h-[85vh] flex flex-col shadow-2xl animate-view">
+        <div class="flex items-center justify-between pb-3 border-b border-zinc-800">
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-red-950 border border-red-800/60 text-red-400 font-mono-code text-xs font-bold">
-              STAGE <span id="hud-stage-num">1</span>/7
+            <span class="text-lg">🏆</span>
+            <h3 class="font-bold text-white text-base">실시간 팀 대항전 & 개인 기록</h3>
+          </div>
+          <button id="btn-ranking-close" class="w-8 h-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white text-sm font-bold">✕</button>
+        </div>
+
+        <!-- 탭 전환 -->
+        <div class="grid grid-cols-2 gap-1.5 my-3 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+          <button data-rank-tab="team" class="rank-tab-btn py-2 rounded-lg bg-red-600 text-white text-xs font-bold transition">👥 팀 대항전 랭킹</button>
+          <button data-rank-tab="solo" class="rank-tab-btn py-2 rounded-lg text-zinc-400 hover:text-white text-xs font-bold transition">⏱️ 개인 기록 랭킹</button>
+        </div>
+
+        <div id="ranking-modal-list" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[240px]">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 모달 3: GitHub 폴더 구조 & 문제 수정 가이드 모달 ==================== -->
+    <div id="modal-guide" class="hidden fixed inset-0 z-[90] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-zinc-900 border border-emerald-500/40 rounded-2xl p-5 w-full max-w-[430px] max-h-[88vh] flex flex-col shadow-2xl animate-view">
+        <div class="flex items-center justify-between pb-3 border-b border-zinc-800">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">📂</span>
+            <h3 class="font-bold text-emerald-400 text-sm sm:text-base">GitHub 폴더 구조 & 테마/문제 수정법</h3>
+          </div>
+          <button id="btn-guide-close" class="w-8 h-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white text-sm font-bold">✕</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto space-y-4 py-3 text-xs text-zinc-300 leading-relaxed pr-1">
+          <div>
+            <div class="font-bold text-white mb-1.5">1. GitHub 업로드용 권장 폴더/파일 트리</div>
+            <pre class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 font-mono-code text-[11px] text-emerald-300 overflow-x-auto leading-relaxed">geoje-escape-online/
+├── index.html          # 메인 실행 파일 (GitHub Pages 진입점)
+├── README.md           # 프로젝트 및 테마 설명서
+├── css/
+│   └── style.css       # 모바일 반응형 및 장르별 테마 스타일
+└── js/
+    ├── app.js          # 화면 전환, 로비/팀 코드 입장, 타이머 엔진
+    ├── sync.js         # BroadcastChannel / Firebase 실시간 동기화
+    └── themes/
+        └── themes.js   # 10개 테마 및 단계별 문제 데이터 모듈</pre>
+            <p class="text-[11px] text-zinc-400 mt-1.5">
+              ※ 현재 이 파일은 GitHub에 바로 올려 실행할 수 있도록 위 모듈 구조(<code>THEMES_DB</code>, <code>SyncService</code>, <code>GameEngine</code>)가 깔끔하게 분리된 단일 파일로 패키징되어 있습니다.
+            </p>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-bold text-white">2. 새로운 문제/테마 추가 스키마 예시</span>
+              <button id="btn-copy-schema" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">코드 복사</button>
+            </div>
+            <pre id="schema-code-block" class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 font-mono-code text-[11px] text-amber-200 overflow-x-auto leading-relaxed">{
+  id: 'theme_custom_01',
+  genre: '공포', // '공포' | '드라마' | '추리'
+  title: '새로운 테마 제목',
+  synopsis: '테마 한 줄 요약 설명',
+  difficulty: 4, // 1~5 별점
+  timeLimitMin: 20,
+  steps: [
+    {
+      type: 'keypad6', // 'keypad6' | 'sentence' | 'deduction' | 'scratch' | 'breaker'
+      title: '1단계 : 자물쇠 해제',
+      story: '문제 상황 설명 스토리...',
+      answer: '123456',
+      hint: 'P1~P5 단서를 순서대로 조합하세요.',
+      clues: ['P1 단서', 'P2 단서', 'P3 단서', 'P4 단서', 'P5 단서']
+    }
+  ]
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 1: 시작 화면 (테마별 확인 로비) ==================== -->
+    <section id="view-lobby-themes" class="flex-1 flex flex-col h-screen max-h-screen z-10">
+      <!-- 상단 브랜드 헤더 -->
+      <header class="px-4 pt-4 pb-3 bg-zinc-950/95 border-b border-zinc-800/90 shrink-0">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <span class="text-[10px] font-mono-code font-bold px-2 py-0.5 rounded bg-red-950/80 border border-red-800/60 text-red-400">
+              GEOJE TECH ESCAPE
             </span>
-            <span id="hud-team-code" class="text-xs font-mono-code text-zinc-500">#------</span>
+            <h1 class="font-display text-2xl sm:text-3xl text-white tracking-tight mt-1">
+              거제공고 온라인 방탈출
+            </h1>
+          </div>
+          <div class="flex flex-col gap-1.5 items-end">
+            <button id="btn-open-ranking" class="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-amber-300 text-xs font-bold flex items-center gap-1 transition">
+              <span>🏆</span>
+              <span>실시간 랭킹</span>
+            </button>
+            <button id="btn-open-guide" class="px-3 py-1 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-700/60 text-emerald-300 text-[11px] font-bold flex items-center gap-1 transition">
+              <span>📂</span>
+              <span>폴더/수정법</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 장르 필터 탭 ('전체', '공포', '드라마', '추리') -->
+        <div class="grid grid-cols-4 gap-1.5 mt-3">
+          <button data-genre="전체" class="genre-filter-btn py-2 rounded-xl bg-white text-zinc-950 text-xs font-extrabold transition">전체 (10)</button>
+          <button data-genre="공포" class="genre-filter-btn py-2 rounded-xl bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800 text-xs font-bold transition">👻 공포 (3)</button>
+          <button data-genre="드라마" class="genre-filter-btn py-2 rounded-xl bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800 text-xs font-bold transition">🎬 드라마 (4)</button>
+          <button data-genre="추리" class="genre-filter-btn py-2 rounded-xl bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800 text-xs font-bold transition">🔎 추리 (3)</button>
+        </div>
+      </header>
+
+      <!-- 10가지 테마 카드 리스트 스크롤 영역 -->
+      <main id="themes-grid" class="flex-1 overflow-y-auto p-4 space-y-3">
+        <!-- JS로 10개 테마 카드 동적 렌더링 -->
+      </main>
+
+      <!-- 하단 빠른 팀 코드 합류 바 -->
+      <footer class="p-3 bg-zinc-950 border-t border-zinc-800 shrink-0">
+        <div class="flex items-center gap-2">
+          <input id="quick-join-code" type="text" maxlength="6" placeholder="팀 초대코드 6자리 바로입력"
+            class="flex-1 px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-red-500 focus:outline-none text-center font-mono-code uppercase tracking-widest text-xs text-white placeholder-zinc-500" />
+          <button id="btn-quick-join" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold whitespace-nowrap transition">
+            코드 입장 →
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== VIEW 2: 방탈출 게임 입구 & 참가자 등록 화면 ==================== -->
+    <section id="view-entrance" class="hidden flex-1 flex flex-col justify-between p-4 sm:p-5 overflow-y-auto z-10 animate-view">
+      <div>
+        <!-- 상단 뒤로가기 -->
+        <div class="flex items-center justify-between mb-4">
+          <button id="btn-back-themes" class="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-bold transition">
+            ← 테마 목록으로
+          </button>
+          <span id="entrance-genre-badge" class="px-3 py-1 rounded-full text-xs font-bold border">
+            공포 테마
+          </span>
+        </div>
+
+        <!-- 선택된 테마 프롤로그 히어로 카드 -->
+        <div id="entrance-hero-card" class="rounded-2xl p-5 border mb-4 relative overflow-hidden">
+          <div class="flex items-center gap-2 text-xs font-mono-code opacity-80 mb-1">
+            <span id="entrance-meta-steps">총 7단계</span>
+            <span>·</span>
+            <span>제한시간 20분</span>
+            <span>·</span>
+            <span id="entrance-meta-diff">★★★★☆</span>
+          </div>
+          <h2 id="entrance-title" class="font-display text-3xl text-white tracking-tight mb-2">
+            테마 제목
+          </h2>
+          <p id="entrance-prologue" class="text-xs sm:text-sm text-zinc-200/90 leading-relaxed bg-black/35 p-3.5 rounded-xl border border-white/10">
+            프롤로그 스토리가 표시됩니다.
+          </p>
+        </div>
+
+        <!-- 단계 1: 참가자 등록 & 모드 선택 (방 입장 전) -->
+        <div id="registration-panel" class="bg-zinc-900/95 border border-zinc-800 rounded-2xl p-4 space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-zinc-400 mb-1.5">1. 참가자 닉네임 등록</label>
+            <input id="reg-nickname" type="text" maxlength="12" placeholder="예: 2학년 3반 김철수"
+              class="w-full px-3.5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-white focus:outline-none text-sm text-white placeholder-zinc-600 transition" />
           </div>
 
-          <!-- 타이머 -->
-          <div id="hud-timer-box" class="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 px-3 py-1 rounded-lg">
-            <span class="text-red-500 text-xs">⏳</span>
-            <span id="hud-timer" class="font-mono-code text-base font-bold text-zinc-100 tracking-wider">20:00</span>
+          <div>
+            <label class="block text-xs font-bold text-zinc-400 mb-1.5">2. 게임 모드 선택</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-reg-mode="team" class="reg-mode-btn p-3 rounded-xl border border-red-500 bg-red-950/40 text-white text-left transition">
+                <div class="text-xs font-bold">👥 팀 대항전 (최대 5인)</div>
+                <div class="text-[10px] text-zinc-300 mt-0.5">P1~P5 역할 단서 협업</div>
+              </button>
+              <button type="button" data-reg-mode="solo" class="reg-mode-btn p-3 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 text-left transition">
+                <div class="text-xs font-bold">⏱️ 개인 기록전 (솔로)</div>
+                <div class="text-[10px] text-zinc-500 mt-0.5">1인 최단 시간 스피드런</div>
+              </button>
+            </div>
           </div>
 
-          <!-- 힌트 버튼 -->
-          <button id="btn-open-hint" class="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold transition">
+          <!-- 팀 모드일 때: 새 방 만들기 vs 기존 코드 입장 -->
+          <div id="team-entry-options" class="space-y-3 pt-1">
+            <button id="btn-create-team-room" class="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm shadow-lg transition">
+              🚪 새 팀 방 만들기 (6자리 초대 코드 발급)
+            </button>
+            <div class="relative flex items-center">
+              <div class="flex-grow border-t border-zinc-800"></div>
+              <span class="mx-2 text-[11px] text-zinc-500">또는 팀원 코드로 합류</span>
+              <div class="flex-grow border-t border-zinc-800"></div>
+            </div>
+            <div class="flex gap-2">
+              <input id="reg-join-code" type="text" maxlength="6" placeholder="초대 코드 6자리"
+                class="flex-1 px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 focus:outline-none text-center font-mono-code uppercase tracking-widest text-sm text-white" />
+              <button id="btn-join-team-room" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold transition">
+                합류하기
+              </button>
+            </div>
+          </div>
+
+          <!-- 개인 모드일 때: 바로 시작 버튼 -->
+          <div id="solo-entry-options" class="hidden pt-1">
+            <button id="btn-start-solo-direct" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg transition">
+              ⏱️ 개인 기록 측정 즉시 시작 (20:00)
+            </button>
+          </div>
+        </div>
+
+        <!-- 단계 2: 대기실 로비 뷰 (팀 생성/입장 후 표시) -->
+        <div id="waiting-room-panel" class="hidden bg-zinc-900/95 border border-zinc-800 rounded-2xl p-4 space-y-4">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 text-center">
+            <div class="text-[11px] text-zinc-400">팀 초대 코드 (최대 5명 동시 접속)</div>
+            <div class="flex items-center justify-center gap-3 mt-1">
+              <span id="wait-room-code" class="font-mono-code text-3xl font-bold tracking-[0.25em] text-red-400">------</span>
+              <button id="btn-copy-wait-code" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 font-bold">복사</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-zinc-300">참가 대원 목록 (<span id="wait-player-count">1</span>/5명)</span>
+            <button id="btn-add-bot-player" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] text-emerald-400 font-bold transition">
+              + 가상 팀원 추가(테스트)
+            </button>
+          </div>
+
+          <div id="wait-players-list" class="space-y-2">
+            <!-- P1~P5 슬롯 렌더링 -->
+          </div>
+
+          <button id="btn-launch-escape" class="w-full py-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-base shadow-lg transition">
+            🚨 탈출 시작하기 (20:00 카운트다운)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: 인게임 플레이 화면 ==================== -->
+    <section id="view-gameplay" class="hidden flex-1 flex flex-col h-screen max-h-screen z-10">
+      <!-- 상단 HUD 헤더 -->
+      <header class="bg-zinc-950/95 border-b border-zinc-800 px-3.5 py-2.5 shrink-0">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-1.5">
+            <button id="btn-quit-game" class="px-2 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 text-[11px] font-bold">나가기</button>
+            <span id="hud-stage-badge" class="px-2 py-0.5 rounded bg-red-950 border border-red-800/60 text-red-400 font-mono-code text-xs font-bold">
+              1/7 단계
+            </span>
+          </div>
+
+          <!-- 20:00 타이머 -->
+          <div id="hud-timer-pill" class="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 px-3 py-1 rounded-xl">
+            <span class="text-xs">⏳</span>
+            <span id="hud-timer-text" class="font-mono-code text-base font-bold text-white tracking-wider">20:00</span>
+          </div>
+
+          <button id="btn-game-hint" class="px-2.5 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold transition">
             💡 힌트
           </button>
         </div>
 
-        <!-- 7단계 진행 프로그레스 바 -->
-        <div class="grid grid-cols-7 gap-1">
-          <div id="prog-1" class="h-1.5 rounded-full bg-red-600 transition-all"></div>
-          <div id="prog-2" class="h-1.5 rounded-full bg-zinc-800 transition-all"></div>
-          <div id="prog-3" class="h-1.5 rounded-full bg-zinc-800 transition-all"></div>
-          <div id="prog-4" class="h-1.5 rounded-full bg-zinc-800 transition-all"></div>
-          <div id="prog-5" class="h-1.5 rounded-full bg-zinc-800 transition-all"></div>
-          <div id="prog-6" class="h-1.5 rounded-full bg-zinc-800 transition-all"></div>
-          <div id="prog-7" class="h-1.5 rounded-full bg-zinc-800 transition-all"></div>
+        <!-- 진행 바 -->
+        <div id="hud-progress-bars" class="grid grid-cols-7 gap-1 mb-2">
+          <!-- 동적 생성 -->
         </div>
 
-        <!-- 협업 시점 전환 바 (내 단서 vs 다른 팀원 단서 미리보기) -->
-        <div class="mt-2.5 pt-2 border-t border-zinc-900 flex items-center justify-between gap-1">
-          <span class="text-[11px] text-zinc-400 shrink-0">내 화면 단서:</span>
-          <div id="perspective-switcher" class="flex gap-1 overflow-x-auto">
-            <button data-slot="0" class="persp-btn px-2 py-0.5 rounded text-[11px] font-mono-code font-bold bg-red-600 text-white">P1</button>
-            <button data-slot="1" class="persp-btn px-2 py-0.5 rounded text-[11px] font-mono-code font-bold bg-zinc-800 text-zinc-400">P2</button>
-            <button data-slot="2" class="persp-btn px-2 py-0.5 rounded text-[11px] font-mono-code font-bold bg-zinc-800 text-zinc-400">P3</button>
-            <button data-slot="3" class="persp-btn px-2 py-0.5 rounded text-[11px] font-mono-code font-bold bg-zinc-800 text-zinc-400">P4</button>
-            <button data-slot="4" class="persp-btn px-2 py-0.5 rounded text-[11px] font-mono-code font-bold bg-zinc-800 text-zinc-400">P5</button>
+        <!-- 팀 코드 및 팀원 시점 전환 테스트 버튼 (P1~P5) -->
+        <div class="flex items-center justify-between pt-1.5 border-t border-zinc-900 text-[11px]">
+          <div class="flex items-center gap-1.5 text-zinc-400">
+            <span>방코드:</span>
+            <strong id="hud-code-label" class="font-mono-code text-zinc-200">------</strong>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="text-zinc-500 mr-0.5">시점:</span>
+            <button data-slot="0" class="slot-switch-btn px-2 py-0.5 rounded font-mono-code font-bold bg-red-600 text-white">P1</button>
+            <button data-slot="1" class="slot-switch-btn px-2 py-0.5 rounded font-mono-code font-bold bg-zinc-800 text-zinc-400">P2</button>
+            <button data-slot="2" class="slot-switch-btn px-2 py-0.5 rounded font-mono-code font-bold bg-zinc-800 text-zinc-400">P3</button>
+            <button data-slot="3" class="slot-switch-btn px-2 py-0.5 rounded font-mono-code font-bold bg-zinc-800 text-zinc-400">P4</button>
+            <button data-slot="4" class="slot-switch-btn px-2 py-0.5 rounded font-mono-code font-bold bg-zinc-800 text-zinc-400">P5</button>
           </div>
         </div>
       </header>
 
-      <!-- 중앙 퍼즐 콘텐츠 스크롤 영역 -->
-      <main id="stage-container" class="flex-1 overflow-y-auto p-4 space-y-4">
-        <!-- 단계별 스토리 및 퍼즐 UI가 동적으로 렌더링됩니다 -->
+      <!-- 중앙 스토리 + 협업 단서 + 퍼즐 영역 -->
+      <main id="gameplay-stage-area" class="flex-1 overflow-y-auto p-4 space-y-3.5">
+        <!-- JS로 단계별 퍼즐 UI 렌더링 -->
       </main>
 
-      <!-- 하단 실시간 팀 무전기(채팅 & 퀵 시그널) -->
-      <footer class="bg-zinc-950 border-t border-zinc-800 p-2.5 shrink-0">
-        <!-- 최근 메시지 2줄 표시 -->
-        <div id="chat-feed" class="h-12 overflow-y-auto text-xs space-y-1 mb-2 px-1">
-          <div class="text-zinc-500 italic">[무전기] 팀원들과 단서를 공유해 자물쇠를 해제하세요.</div>
+      <!-- 하단 접이식 실시간 팀 무전 채팅창 -->
+      <footer class="bg-zinc-950 border-t border-zinc-800 shrink-0">
+        <div class="flex items-center justify-between px-3 py-1.5 bg-zinc-900/70 border-b border-zinc-800/80">
+          <span class="text-[11px] font-bold text-zinc-300 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            실시간 팀 무전 (탭 간 동기화 지원)
+          </span>
+          <button id="btn-toggle-chat" class="text-[11px] text-zinc-400 hover:text-white font-bold px-2 py-0.5 rounded bg-zinc-800">
+            접기/펼치기
+          </button>
         </div>
-        <!-- 퀵 시그널 버튼 -->
-        <div class="flex gap-1.5 overflow-x-auto pb-1.5">
-          <button type="button" class="quick-ping shrink-0 px-2.5 py-1 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-zinc-300" data-msg="🔍 내 화면 단서 공유할게!">🔍 단서 공유할게</button>
-          <button type="button" class="quick-ping shrink-0 px-2.5 py-1 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-zinc-300" data-msg="🔢 너희 화면 숫자 알려줘!">🔢 숫자 알려줘</button>
-          <button type="button" class="quick-ping shrink-0 px-2.5 py-1 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-zinc-300" data-msg="⏳ 시간 서두르자!">⏳ 서두르자!</button>
-          <button type="button" class="quick-ping shrink-0 px-2.5 py-1 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-zinc-300" data-msg="💡 정답 찾은 것 같아!">💡 정답 찾았어</button>
+        <div id="chat-drawer-body" class="p-2.5 space-y-2">
+          <div id="game-chat-log" class="h-14 overflow-y-auto text-xs space-y-1 px-1">
+            <div class="text-zinc-500 italic">[무전] P1~P5 팀원들과 단서를 공유해 봉인을 해제하세요.</div>
+          </div>
+          <div class="flex gap-1 overflow-x-auto pb-0.5">
+            <button type="button" class="chat-quick-btn shrink-0 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-300" data-msg="🔍 내 단서 공유할게!">🔍 내 단서 공유</button>
+            <button type="button" class="chat-quick-btn shrink-0 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-300" data-msg="🔢 다음 번호 뭐야?">🔢 다음 번호?</button>
+            <button type="button" class="chat-quick-btn shrink-0 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-300" data-msg="💡 정답 찾았어!">💡 정답 찾았어</button>
+          </div>
+          <form id="game-chat-form" class="flex gap-1.5">
+            <input id="game-chat-input" type="text" maxlength="60" placeholder="팀원에게 무전 메시지 전송..."
+              class="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 focus:border-red-500 focus:outline-none text-xs text-white" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold">전송</button>
+          </form>
         </div>
-        <!-- 직접 채팅 입력 -->
-        <form id="chat-form" class="flex gap-1.5">
-          <input id="chat-input" type="text" maxlength="60" placeholder="팀원에게 무전 보내기..."
-            class="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 focus:border-red-500 focus:outline-none text-xs text-white placeholder-zinc-500" />
-          <button type="submit" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition">전송</button>
-        </form>
       </footer>
     </section>
 
-    <!-- ==================== 4. 탈출 성공 / 실패 엔딩 & 리더보드 ==================== -->
-    <section id="view-ending" class="hidden flex-1 flex flex-col justify-between p-5 z-10 overflow-y-auto">
+    <!-- ==================== VIEW 4: 탈출 결과 / 엔딩 화면 ==================== -->
+    <section id="view-result" class="hidden flex-1 flex flex-col justify-between p-5 overflow-y-auto z-10 animate-view">
       <div class="text-center pt-4">
-        <div id="ending-badge" class="inline-block px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-700 text-emerald-400 text-xs font-bold mb-2">
-          MISSION COMPLETE
-        </div>
-        <h2 id="ending-title" class="font-horror text-4xl text-white mb-2">탈출 성공!</h2>
-        <p id="ending-subtitle" class="text-xs text-zinc-400 leading-relaxed max-w-xs mx-auto">
-          자정이 지나기 전 거제공고 구관 4층의 모든 봉인을 풀고 무사히 빠져나왔습니다.
+        <span id="result-status-badge" class="inline-block px-3 py-1 rounded-full bg-emerald-950 border border-emerald-600 text-emerald-400 text-xs font-bold mb-2">
+          ESCAPE CLEAR
+        </span>
+        <h2 id="result-title" class="font-display text-4xl text-white mb-1">탈출 성공!</h2>
+        <p id="result-theme-name" class="text-xs text-amber-400 font-bold mb-2">테마명</p>
+        <p id="result-desc" class="text-xs text-zinc-400 leading-relaxed max-w-xs mx-auto">
+          제한 시간 내에 모든 단계를 해결하고 무사히 탈출했습니다.
         </p>
 
-        <!-- 기록 요약 카드 -->
-        <div class="grid grid-cols-3 gap-2 my-5 bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5">
+        <div class="grid grid-cols-3 gap-2 my-5 bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
           <div>
             <div class="text-[10px] text-zinc-500">소요 시간</div>
-            <div id="ending-clear-time" class="font-mono-code text-base font-bold text-emerald-400 mt-0.5">00:00</div>
+            <div id="result-time" class="font-mono-code text-base font-bold text-emerald-400 mt-0.5">00:00</div>
           </div>
           <div class="border-x border-zinc-800">
-            <div class="text-[10px] text-zinc-500">탈출 등급</div>
-            <div id="ending-grade" class="font-mono-code text-base font-bold text-amber-400 mt-0.5">S등급</div>
+            <div class="text-[10px] text-zinc-500">획득 등급</div>
+            <div id="result-grade" class="font-mono-code text-base font-bold text-amber-400 mt-0.5">S등급</div>
           </div>
           <div>
             <div class="text-[10px] text-zinc-500">힌트 사용</div>
-            <div id="ending-hints" class="font-mono-code text-base font-bold text-zinc-200 mt-0.5">0회</div>
+            <div id="result-hints" class="font-mono-code text-base font-bold text-zinc-200 mt-0.5">0회</div>
           </div>
         </div>
       </div>
 
-      <!-- 실시간 리더보드 -->
-      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 flex-1 flex flex-col min-h-[240px]">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-xs font-bold text-zinc-300 uppercase tracking-wider">🏆 실시간 명예의 전당 (TOP 10)</h3>
-          <div class="flex gap-1">
-            <button data-filter="all" class="lb-filter-btn px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">전체</button>
-            <button data-filter="team" class="lb-filter-btn px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px] font-bold">팀전</button>
-            <button data-filter="solo" class="lb-filter-btn px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px] font-bold">개인전</button>
-          </div>
-        </div>
-        <div id="leaderboard-list" class="space-y-2 overflow-y-auto flex-1 pr-1">
-          <!-- 리더보드 항목 렌더링 -->
-        </div>
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 flex-1 flex flex-col min-h-[200px]">
+        <h3 class="text-xs font-bold text-zinc-300 mb-2.5">🏆 최근 등록된 탈출 명예의 전당</h3>
+        <div id="result-ranking-list" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
       </div>
 
       <div class="pt-4">
-        <button id="btn-back-home" class="w-full py-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">
-          🏠 메인 로비로 돌아가기
+        <button id="btn-result-home" class="w-full py-3.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-extrabold text-sm transition">
+          🏠 다른 테마 선택하러 가기
         </button>
       </div>
     </section>
 
   </div>
 
-  <!-- ==================== JavaScript: Firebase 멀티플레이 & 7단계 게임 로직 ==================== -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    // -------------------- 1. Firebase 초기화 및 안전한 폴백 처리 --------------------
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let isFirebaseReady = false;
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'geoje-tech-escape-v1';
-
-    async function initFirebase() {
-      const badge = document.getElementById('connection-badge');
-      try {
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          const firebaseConfig = JSON.parse(__firebase_config);
-          const app = initializeApp(firebaseConfig);
-          auth = getAuth(app);
-          db = getFirestore(app);
-
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
+  <script>
+    /**
+     * =========================================================================
+     * [모듈 1] js/themes/themes.js
+     * - 10개 테마 전체 데이터 (각 7~8단계 고유 스토리, 5인 협업 단서, 다양한 퍼즐 타입)
+     * - 수정 시 아래 THEMES_DB 배열의 객체만 편집하면 즉시 반영됩니다.
+     * =========================================================================
+     */
+    const THEMES_DB = [
+      // ==================== 1. [공포] 거제공고 기숙사 (7단계) ====================
+      {
+        id: 'horror_dormitory',
+        genre: '공포',
+        title: '거제공고 기숙사',
+        synopsis: '밤 12시 소등 이후 폐쇄된 구관 4층, 사라진 사감의 흔적을 피해 탈출하라.',
+        prologue: '자정의 점호 종이 울린 직후 구관 4층 철문이 용접된 듯 굳게 닫혔다. 각자의 스마트폰으로 전송된 찢어진 당직 일지 조각을 조합해 20분 안에 기숙사를 빠져나가라.',
+        difficulty: 4,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 4층 복도 철문 자물쇠',
+            story: '복도 철문에 6자리 디지털 자물쇠가 걸려 있다. 각자의 스마트폰에 전송된 점호 현황표 조각을 합쳐 비밀번호를 입력하라.',
+            answer: '240315',
+            hint: 'P1(24) + P2(03) + P3(15)를 순서대로 입력하면 240315 입니다.',
+            clues: [
+              'P1 [점호표 상단]: 4층 총 인원 24명 (앞 두 자리)',
+              'P2 [점호표 중단]: 미복귀 호실 403호 중 끝 두 자리 03 (가운데 두 자리)',
+              'P3 [점호표 하단]: 사감 순찰 경과 15분 (마지막 두 자리)',
+              'P4 [사감 메모]: 순서 = [총 인원] → [호실 끝 2자리] → [경과 분]',
+              'P5 [비상등 쪽지]: 백의 자리 숫자 4는 제외할 것'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 먼지 쌓인 사감 당직 일지',
+            story: '사감실 책상 위 두꺼운 먼지가 덮인 일지를 발견했다. 화면의 먼지를 문질러 닦아내고 숨겨진 6자리 사물함 번호를 입력하라.',
+            hiddenText: 'LOCKER : 891 - 042',
+            answer: '891042',
+            hint: '먼지 영역을 문지르면 나타나는 891042를 입력하세요.',
+            clues: [
+              'P1: 일지 중앙의 회색 먼지를 손가락으로 닦아내야 한다.',
+              'P2: 하이픈(-)을 제외한 숫자 6자리를 연속으로 입력하라.',
+              'P3: 앞 세 자리는 891로 시작한다.',
+              'P4: 뒷 세 자리는 042다.',
+              'P5: 사물함 열쇠는 2단계 해제 시 자동으로 열린다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '3단계 : 기숙사 심야 수칙 복원',
+            story: '복도 끝 대형 거울 앞에 부적 조각이 흩어져 있다. 올바른 어순으로 문장을 완성해 거울의 봉인을 풀어라.',
+            answerSentence: '자정이 넘으면 절대 복도 끝 거울을 보지 마라',
+            words: ['거울을', '자정이', '마라', '절대', '넘으면', '보지', '복도 끝'],
+            hint: '정답 문장: 자정이 넘으면 절대 복도 끝 거울을 보지 마라',
+            clues: [
+              'P1 [1~2어절]: 자정이 넘으면',
+              'P2 [3어절]: 절대',
+              'P3 [4어절]: 복도 끝',
+              'P4 [5어절]: 거울을',
+              'P5 [6~7어절]: 보지 마라'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '4단계 : 지하 배전반 비상 전력 복구',
+            story: '비상구 자동문을 열려면 6개의 차단기 스위치(SW1~SW6) 중 정확한 스위치만 ON으로 올려야 한다.',
+            breakerLabels: ['SW1 메인', 'SW2 난방', 'SW3 비상등', 'SW4 자동문', 'SW5 폐쇄구', 'SW6 보조'],
+            answerBreakers: [true, false, true, true, false, true],
+            hint: 'SW1(ON), SW2(OFF), SW3(ON), SW4(ON), SW5(OFF), SW6(ON)으로 설정하세요.',
+            clues: [
+              'P1: SW1(메인)은 ON, SW2(난방)는 과부하로 OFF',
+              'P2: SW3(비상등)과 SW4(자동문)는 둘 다 ON',
+              'P3: SW5(폐쇄구)는 절대 올리지 말 것 (OFF)',
+              'P4: SW6(보조)을 ON으로 올려야 회로가 닫힌다.',
+              'P5: 총 4개 ON, 2개 OFF가 정상 상태다.'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 사라진 당직 사감의 진실',
+            story: '현장 단서를 종합해 사감을 가둔 [용의자]와 범행에 쓰인 [결정적 증거물]을 지목하라.',
+            suspects: ['야간 경비원 박씨', '3학년 용접부 주장', '전학생 강민준', '전기과 실습조교'],
+            objects: ['고압 절연장갑', '아크 용접 토치', '마스터키 묶음', '무전기 배터리'],
+            answerSuspect: '3학년 용접부 주장',
+            answerObject: '아크 용접 토치',
+            hint: '용의자: 3학년 용접부 주장 / 증거물: 아크 용접 토치',
+            clues: [
+              'P1: 철문 경첩이 열쇠가 아닌 고열 불꽃으로 녹아 용접되어 있다.',
+              'P2: 바닥에 탄화 슬래그 가루와 가죽 용접 앞치마 조각이 떨어져 있다.',
+              'P3: 23:40 마지막 용접실 장비 반출자: "3학년 용접부 주장"',
+              'P4: 경비원은 1층 정문에 있었고 4층에서 푸른 아크 불꽃이 목격됐다.',
+              'P5: 분실된 장비는 휴대용 [아크 용접 토치] 1대뿐이다.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : 구관 정문 전자 도어락',
+            story: '팀원 5명의 학과별 수식 결과를 순서대로 배열해 6자리 마스터 코드를 입력하라.',
+            answer: '739204',
+            hint: '7 + 3 + 9 + 20 + 4 = 739204',
+            clues: [
+              'P1 [1번째 자리]: 21 ÷ 3 = 7',
+              'P2 [2번째 자리]: 12V ÷ 4Ω = 3',
+              'P3 [3번째 자리]: 2진수 1001 = 9',
+              'P4 [4~5번째 자리]: 제한시간 20분 그대로 = 20',
+              'P5 [6번째 자리]: 구관 층수 = 4'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '7단계 : 최종 탈출 선언문',
+            story: '정문 철창이 열리기 직전 마지막 음성 패널이 작동했다. 탈출 선언문을 완성하라!',
+            answerSentence: '우리는 무사히 거제공고 구관 기숙사를 탈출한다',
+            words: ['구관', '탈출한다', '우리는', '거제공고', '기숙사를', '무사히'],
+            hint: '정답 문장: 우리는 무사히 거제공고 구관 기숙사를 탈출한다',
+            clues: [
+              'P1: 우리는 무사히',
+              'P2: 거제공고',
+              'P3: 구관',
+              'P4: 기숙사를',
+              'P5: 탈출한다'
+            ]
           }
-          currentUser = auth.currentUser;
-          isFirebaseReady = true;
-          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> 실시간 멀티플레이 서버 연결됨`;
-        } else {
-          throw new Error("Local demo mode");
-        }
-      } catch (err) {
-        console.warn("Firebase 미설정 또는 로컬 모드 전환:", err);
-        isFirebaseReady = false;
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> 로컬/시연 모드 (시점 전환 지원)`;
-      }
-      loadLeaderboard('all');
-    }
+        ]
+      },
 
-    // -------------------- 2. 게임 상태 (State) --------------------
-    const TOTAL_SECONDS = 20 * 60; // 20분
-    const state = {
-      nickname: '',
-      mode: 'team', // 'team' | 'solo'
-      roomCode: null,
-      playerIndex: 0, // 0 ~ 4 (P1 ~ P5)
-      viewSlot: 0,    // 현재 화면에 띄워보는 단서 슬롯 (0 ~ 4)
-      roomData: null,
-      unsubscribeRoom: null,
-      timerInterval: null,
-      keypadBuffer: '',
-      sentenceSelected: [],
-      breakerStates: [false, false, false, false, false, false],
-      selectedSuspect: null,
-      selectedObject: null,
-      leaderboardCache: [],
-      localMessages: []
-    };
+      // ==================== 2. [공포] 무한지옥 용접실 (7단계) ====================
+      {
+        id: 'horror_welding',
+        genre: '공포',
+        title: '무한지옥 용접실',
+        synopsis: '불꽃이 꺼지지 않는 심야 용접 실습실, 붉게 달아오른 셔터를 열고 탈출하라.',
+        prologue: '야간 기능대회 훈련이 끝난 줄 알았지만 용접 부스 12개의 아크 불꽃이 저절로 켜졌다. 유독가스가 차오르기 전 잘못된 용접 도면과 밸브를 바로잡아 탈출하라.',
+        difficulty: 5,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 가스 배관 메인 밸브 잠금',
+            story: '아세틸렌과 산소 압력계 눈금이 위험 수치를 가리킨다. 6자리 안전 차단 코드를 입력하라.',
+            answer: '150822',
+            hint: '15 + 08 + 22 = 150822',
+            clues: [
+              'P1: 산소 표준 압력 15 bar (앞 2자리)',
+              'P2: 아세틸렌 허용 압력 08 bar (중간 2자리)',
+              'P3: 용접 부스 총 개수 22번 (끝 2자리)',
+              'P4: 입력 순서 = [산소] → [아세틸렌] → [부스번호]',
+              'P5: 경고! 0을 생략하지 말고 두 자리씩 입력할 것'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 그을음 덮인 용접 시방서',
+            story: '용접 불꽃에 그을린 철판 시방서를 닦아내어 숨겨진 전류값을 확인하라.',
+            hiddenText: 'AMP CODE : 185 - 320',
+            answer: '185320',
+            hint: '그을음을 문지르면 185-320이 나타납니다. 185320을 입력하세요.',
+            clues: [
+              'P1: 철판의 검은 그을음을 문질러 닦아내라.',
+              'P2: 6자리 숫자는 전류 범위(185~320A)를 뜻한다.',
+              'P3: 앞 세 자리는 185다.',
+              'P4: 뒷 세 자리는 320이다.',
+              'P5: 하이픈 없이 6자리 숫자를 입력하라.'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '3단계 : 국소 배기장치 환기 팬 가동',
+            story: '유독 용접 흄을 배출하기 위해 환기 덕트 스위치 6개를 올바르게 조작하라.',
+            breakerLabels: ['FAN1 흡기', 'FAN2 역류', 'FAN3 배기', 'FAN4 집진', 'FAN5 히터', 'FAN6 셔터'],
+            answerBreakers: [true, false, true, true, false, false],
+            hint: 'FAN1(ON), FAN2(OFF), FAN3(ON), FAN4(ON), FAN5(OFF), FAN6(OFF)',
+            clues: [
+              'P1: FAN1(흡기) ON, FAN2(역류)는 반드시 OFF',
+              'P2: FAN3(배기)과 FAN4(집진)는 둘 다 ON',
+              'P3: FAN5(히터)는 화재 위험으로 OFF',
+              'P4: FAN6(셔터)는 환기 완료 전까지 OFF 유지',
+              'P5: 총 3개만 ON 상태여야 배기 팬이 회전한다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '4단계 : 용접 작업 전 5대 안전 수칙',
+            story: '안전 수칙 명판이 녹아내렸다. 올바른 문장을 완성해 보호구 보관함을 열어라.',
+            answerSentence: '용접 작업 전 반드시 환기 장치와 보안면을 점검하라',
+            words: ['반드시', '용접 작업 전', '점검하라', '환기 장치와', '보안면을'],
+            hint: '정답: 용접 작업 전 반드시 환기 장치와 보안면을 점검하라',
+            clues: [
+              'P1: 용접 작업 전',
+              'P2: 반드시',
+              'P3: 환기 장치와',
+              'P4: 보안면을',
+              'P5: 점검하라'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 방화 셔터를 내린 그림자',
+            story: '용접실에 우리를 가둔 [인물]과 방화 셔터를 조작한 [도구]를 찾아내라.',
+            suspects: ['야간 당직 교사', '탈락한 대회 후보생', '외부 설비 기사', '안전관리 반장'],
+            objects: ['원격 셔터 리모컨', '절단기 디스크', '비상 정지 키', '용접 홀더'],
+            answerSuspect: '탈락한 대회 후보생',
+            answerObject: '원격 셔터 리모컨',
+            hint: '용의자: 탈락한 대회 후보생 / 증거물: 원격 셔터 리모컨',
+            clues: [
+              'P1: 셔터 제어함은 파손되지 않고 무선 신호로 닫혔다.',
+              'P2: 제어실 책상에서 [원격 셔터 리모컨]이 사라졌다.',
+              'P3: 어제 대표 선발전에서 탈락한 후보생이 밤늦게 실습실에 남았다.',
+              'P4: 당직 교사는 본관 숙직실에 있었다.',
+              'P5: 리모컨을 챙긴 인물은 "탈락한 대회 후보생"이다.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : 방화 셔터 수동 개방 코드',
+            story: '각 부스의 용접봉 규격 번호를 합산해 6자리 비상 코드를 입력하라.',
+            answer: '701643',
+            hint: '7016 + 43 = 701643',
+            clues: [
+              'P1: 저수소계 용접봉 규격 E7016의 숫자 4자리 = 7016',
+              'P2: 피복 아크 용접봉 E4301의 앞 두 자리 = 43',
+              'P3: 순서 = [7016] 뒤에 [43]을 붙여 6자리 완성',
+              'P4: E7016은 고장력강 용접에 쓰인다.',
+              'P5: 701643을 입력하면 방화 셔터 잠금이 풀린다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '7단계 : 실습실 최종 비상 탈출',
+            story: '마지막 비상구 잠금 해제 문장을 완성하라!',
+            answerSentence: '아크 불꽃을 차단하고 용접 실습실을 탈출한다',
+            words: ['용접 실습실을', '아크 불꽃을', '탈출한다', '차단하고'],
+            hint: '정답: 아크 불꽃을 차단하고 용접 실습실을 탈출한다',
+            clues: [
+              'P1: 아크 불꽃을',
+              'P2: 차단하고',
+              'P3: 용접 실습실을',
+              'P4: 탈출한다',
+              'P5: 네 어절을 순서대로 배열하라.'
+            ]
+          }
+        ]
+      },
 
-    // -------------------- 3. 7단계 퍼즐 데이터 설계 ('거제공고 기숙사') --------------------
-    const STAGES = [
+      // ==================== 3. [공포] 여기가 전기과 고문실 (7단계) ====================
       {
-        stage: 1,
-        type: 'keypad6',
-        title: '1단계 : 4층 복도 철문 자물쇠',
-        subtitle: '점호 명단과 소등 시간의 비밀',
-        story: '밤 12시 10분, 구관 4층 철문이 닫혔다. 벽면 점호 현황판이 찢어져 각자의 스마트폰에 서로 다른 줄이 전송되었다. 6자리 비밀번호를 조합하라.',
-        answer: '240315',
-        hint: 'P1(앞 2자리: 24) + P2(가운데 2자리: 03) + P3(뒤 2자리: 15)를 순서대로 조합하면 240315 입니다.',
-        clues: [
-          { role: 'P1 (전기과)', title: '찢어진 점호표 [상단]', body: '4층 총 인원: 24명\n"비밀번호의 첫 번째와 두 번째 숫자는 총 인원수다."' },
-          { role: 'P2 (기계과)', title: '찢어진 점호표 [중단]', body: '미복귀 호실: 403호 (앞자리 4 제외)\n"세 번째와 네 번째 숫자는 두 자리 호실 번호(03)다."' },
-          { role: 'P3 (조선용접과)', title: '찢어진 점호표 [하단]', body: '사감 순찰 경과 시간: 15분\n"마지막 두 자리는 순찰 경과 시간(15)이다."' },
-          { role: 'P4 (스마트팩토리)', title: '사감실 쪽지', body: '자물쇠 입력 순서 안내:\n[총 인원] → [호실 끝 두자리] → [순찰 경과 분]' },
-          { role: 'P5 (전자과)', title: '복도 비상등 메모', body: '주의: 403호의 백의 자리 숫자 4는 자물쇠 번호에서 제외할 것.' }
+        id: 'horror_electric',
+        genre: '공포',
+        title: '여기가 전기과 고문실',
+        synopsis: '고압 전류가 흐르는 시퀀스 제어 실습실, 감전 트랩을 해제하고 탈출하라.',
+        prologue: '시퀀스 제어반 테스트 중 모든 출입문에 22,900V 특고압 경고등이 점등되었다. 릴레이 접점과 타이머 회로를 복구해 전류를 차단하라.',
+        difficulty: 5,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 변압기 정격 전압 비밀번호',
+            story: '특고압 수배전반 잠금을 풀기 위한 6자리 전압 코드를 입력하라.',
+            answer: '229380',
+            hint: '229 + 380 = 229380',
+            clues: [
+              'P1: 한전 배전선로 특고압 22.9kV의 숫자 3자리 = 229',
+              'P2: 동력 3상 4선식 선간전압 = 380',
+              'P3: 순서 = [특고압 3자리] + [동력전압 3자리]',
+              'P4: 소수점은 제외하고 229를 먼저 입력하라.',
+              'P5: 229380이 수배전반 마스터 코드다.'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '2단계 : 3상 유도전동기 역회전 차단',
+            story: '철문을 조여오는 모터를 정지시키기 위해 전자접촉기(MC) 6개를 조작하라.',
+            breakerLabels: ['MC1 R상', 'MC2 S상', 'MC3 T상', 'MC4 역전', 'MC5 제동', 'MC6 경보'],
+            answerBreakers: [false, false, false, false, true, false],
+            hint: 'MC5(제동)만 ON, 나머지 MC1~4, MC6은 모두 OFF로 두세요.',
+            clues: [
+              'P1: R, S, T 3상 전원(MC1, MC2, MC3)을 모두 차단(OFF)하라.',
+              'P2: MC4(역전) 역시 OFF로 내려야 한다.',
+              'P3: 오직 MC5(제동)만 ON으로 올려 브레이크를 걸어라.',
+              'P4: MC6(경보)은 OFF로 꺼야 소음이 멈춘다.',
+              'P5: 6개 중 딱 1개(MC5)만 ON 상태가 정답이다.'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '3단계 : 절연유가 묻은 시퀀스 도면',
+            story: '도면 위에 쏟아진 검은 절연유를 닦아내고 타이머 설정값 6자리를 확인하라.',
+            hiddenText: 'TIMER SET : 051 - 900',
+            answer: '051900',
+            hint: '절연유를 문지르면 051-900이 보입니다. 051900을 입력하세요.',
+            clues: [
+              'P1: 도면 중앙의 절연유 얼룩을 문질러 닦아내라.',
+              'P2: 타이머 설정값은 051과 900의 조합이다.',
+              'P3: 첫 자리 0을 빠뜨리지 말고 입력하라.',
+              'P4: 051900을 입력하면 타이머가 정지한다.',
+              'P5: 하이픈은 입력하지 않는다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '4단계 : 활선 작업 3대 철칙 복원',
+            story: '감전 방지 패널의 경고 문구를 올바르게 배열하라.',
+            answerSentence: '전원 차단 후 반드시 검전기로 무전압을 확인하라',
+            words: ['무전압을', '전원 차단 후', '확인하라', '검전기로', '반드시'],
+            hint: '정답: 전원 차단 후 반드시 검전기로 무전압을 확인하라',
+            clues: [
+              'P1: 전원 차단 후',
+              'P2: 반드시',
+              'P3: 검전기로',
+              'P4: 무전압을',
+              'P5: 확인하라'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 고압 트랩을 설계한 자',
+            story: '실습실 PLC 프로그램을 조작한 [인물]과 [핵심 부품]을 찾아내라.',
+            suspects: ['PLC 동아리 부장', '야간 경비원', '신입생 대표', '자재실 관리인'],
+            objects: ['USB 통신 케이블', '니퍼 공구', '절연 테이프', '휴대용 멀티미터'],
+            answerSuspect: 'PLC 동아리 부장',
+            answerObject: 'USB 통신 케이블',
+            hint: '용의자: PLC 동아리 부장 / 증거물: USB 통신 케이블',
+            clues: [
+              'P1: 배선 자체가 잘린 것이 아니라 내부 로직 코드가 수정됐다.',
+              'P2: PLC 본체 포트에 꽂혀 있던 [USB 통신 케이블]이 발견됐다.',
+              'P3: 래더 다이어그램을 수정할 수 있는 학생은 "PLC 동아리 부장"뿐이다.',
+              'P4: 니퍼나 테이프를 쓴 물리적 흔적은 없다.',
+              'P5: 동아리 부장의 노트북에서 방금 전 접속 로그가 확인됐다.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : 저항 색띠 판독 비밀번호',
+            story: '갈색(1), 흑색(0), 적색(2), 황색(4), 녹색(5), 청색(6) 색띠 순서대로 6자리를 입력하라.',
+            answer: '102456',
+            hint: '갈(1)-흑(0)-적(2)-황(4)-녹(5)-청(6) = 102456',
+            clues: [
+              'P1: 1번째=갈색(1), 2번째=흑색(0)',
+              'P2: 3번째=적색(2), 4번째=황색(4)',
+              'P3: 5번째=녹색(5), 6번째=청색(6)',
+              'P4: 저항 색띠 표준 숫자표 그대로 읽으면 된다.',
+              'P5: 102456을 입력하라.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '7단계 : 주개폐기 완전 개방 선언',
+            story: '모든 전력을 내리고 철문을 여는 마지막 문장을 완성하라!',
+            answerSentence: '특고압 전류를 완전히 차단하고 전기과 실습실을 탈출한다',
+            words: ['전기과 실습실을', '완전히', '특고압 전류를', '탈출한다', '차단하고'],
+            hint: '정답: 특고압 전류를 완전히 차단하고 전기과 실습실을 탈출한다',
+            clues: [
+              'P1: 특고압 전류를',
+              'P2: 완전히',
+              'P3: 차단하고',
+              'P4: 전기과 실습실을',
+              'P5: 탈출한다'
+            ]
+          }
         ]
       },
+
+      // ==================== 4. [드라마] 입학은 공고 (7단계) ====================
       {
-        stage: 2,
-        type: 'scratch_keypad6',
-        title: '2단계 : 먼지 쌓인 사감 일지',
-        subtitle: '지워진 사물함 비밀번호 복원',
-        story: '사감실 책상 위 두꺼운 먼지가 쌓인 당직 일지를 발견했다. 손가락으로 화면의 먼지를 문질러 닦아내고 숨겨진 6자리 사물함 번호를 입력하라.',
-        answer: '891042',
-        hiddenCodeText: 'LOCKER CODE : 891 - 042',
-        hint: '일지 중앙의 회색 먼지 영역을 손가락(또는 마우스)으로 문지르면 891-042가 나타납니다.',
-        clues: [
-          { role: 'P1', title: '손전등 배터리 잔량', body: '일지 표지에 적힌 메모: "먼지를 닦아내면 6자리 사물함 번호가 보인다."' },
-          { role: 'P2', title: '열쇠고리 태그', body: '사물함 자물쇠는 하이픈(-) 없이 숫자 6자리만 연속 입력한다.' },
-          { role: 'P3', title: '당직 사감 메모', body: '앞 세 자리는 891로 시작했던 것 같은데... 뒷자리를 먼지 속에서 확인해.' },
-          { role: 'P4', title: '청소 도구함 기록', body: '일지 맨 아랫줄의 숫자를 정확히 읽어야 한다.' },
-          { role: 'P5', title: '비상 손전등', body: '화면 아래 검은 일지 영역을 문질러 먼지를 제거하세요.' }
+        id: 'drama_admission',
+        genre: '드라마',
+        title: '입학은 공고',
+        synopsis: '설레는 거제공고 신입생 첫날! 흩어진 선배들의 쪽지를 모아 실습복과 교실을 찾아라.',
+        prologue: '입학식 직후 오리엔테이션 미션이 시작되었다. 넓은 실습동과 본관 사이에서 길을 잃지 않고 20분 안에 내 반과 실습복 사물함을 찾아 입학 신고를 마쳐라!',
+        difficulty: 2,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 신입생 사물함 자물쇠',
+            story: '입학 안내문에 적힌 학번과 반 번호를 조합해 내 사물함을 열어라.',
+            answer: '260107',
+            hint: '26(입학년도) + 01(1반) + 07(7번) = 260107',
+            clues: [
+              'P1: 입학년도 끝 두 자리 = 26',
+              'P2: 배정 학급 1반 = 01',
+              'P3: 출석 번호 7번 = 07',
+              'P4: 26 + 01 + 07 순서로 6자리를 입력하라.',
+              'P5: 사물함 안에 명찰과 실습복이 들어있다.'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 선배가 남긴 학교 약도',
+            story: '오래된 안내 책자 위에 묻은 분필 가루를 닦아내고 실습동 호수를 확인하라.',
+            hiddenText: 'MACHINE HALL : 302 - 405',
+            answer: '302405',
+            hint: '분필 가루를 문지르면 302-405가 나옵니다. 302405를 입력하세요.',
+            clues: [
+              'P1: 화면의 회색 분필 가루를 손가락으로 문질러라.',
+              'P2: 302호(기계실습실)와 405호(제도실) 번호를 조합한다.',
+              'P3: 302405가 안내실 키패드 번호다.',
+              'P4: 선배들이 신입생을 위해 남긴 힌트다.',
+              'P5: 숫자 6자리를 정확히 입력하라.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '3단계 : 거제공고 신입생 선서',
+            story: '입학식 단상에서 낭독할 신입생 선서문을 올바르게 배열하라.',
+            answerSentence: '나는 자랑스러운 거제공고 신입생으로서 기술을 연마한다',
+            words: ['기술을', '나는', '연마한다', '거제공고', '자랑스러운', '신입생으로서'],
+            hint: '정답: 나는 자랑스러운 거제공고 신입생으로서 기술을 연마한다',
+            clues: [
+              'P1: 나는 자랑스러운',
+              'P2: 거제공고',
+              'P3: 신입생으로서',
+              'P4: 기술을',
+              'P5: 연마한다'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '4단계 : 방송실 환영 음향 세팅',
+            story: '입학 축하 방송을 송출하기 위해 오디오 믹서 채널 6개를 올바르게 켜라.',
+            breakerLabels: ['CH1 마이크', 'CH2 잡음', 'CH3 교가', 'CH4 본관', 'CH5 실습동', 'CH6 외부'],
+            answerBreakers: [true, false, true, true, true, false],
+            hint: 'CH1, CH3, CH4, CH5 ON / CH2, CH6 OFF',
+            clues: [
+              'P1: CH1(마이크) ON, CH2(잡음)는 OFF',
+              'P2: CH3(교가) ON으로 배경음악을 켠다.',
+              'P3: CH4(본관)와 CH5(실습동) 스피커를 모두 ON',
+              'P4: CH6(외부)은 민원 방지를 위해 OFF',
+              'P5: 총 4개 채널이 ON이면 방송이 송출된다.'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 환영 선물을 숨긴 학생회장',
+            story: '신입생 환영 선물을 숨겨둔 [선배]와 선물이 들어있는 [장소/물건]을 맞혀라.',
+            suspects: ['학생회장 이도현', '방송부 아나운서', '급식실 영양사', '체육부장 최강'],
+            objects: ['3D 프린터 출력함', '교무실 화분', '도서관 반납함', '매점 아이스크림통'],
+            answerSuspect: '학생회장 이도현',
+            answerObject: '3D 프린터 출력함',
+            hint: '인물: 학생회장 이도현 / 사물: 3D 프린터 출력함',
+            clues: [
+              'P1: 환영 선물은 학교 로고가 새겨진 커스텀 키링이다.',
+              'P2: 키링은 오늘 아침 [3D 프린터 출력함]에서 막 제작되었다.',
+              'P3: 출력 예약을 걸어둔 사람은 "학생회장 이도현"이다.',
+              'P4: 방송부와 체육부는 행사 진행 중이었다.',
+              'P5: 스마트팩토리실 3D 프린터 출력함을 확인하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : 교무실 입학 신고 패스워드',
+            story: '담임선생님 자리의 태블릿 잠금을 풀 6자리 숫자를 입력하라.',
+            answer: '195203',
+            hint: '1952(개교년도) + 03(3월 입학) = 195203',
+            clues: [
+              'P1: 학교 역사관 개교 연도 4자리 = 1952',
+              'P2: 새 학기가 시작되는 달(3월) 두 자리 = 03',
+              'P3: 1952 뒤에 03을 붙여 6자리를 만들어라.',
+              'P4: 교훈탑 하단에도 같은 숫자가 적혀 있다.',
+              'P5: 195203을 입력하면 입학 신고가 완료된다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '7단계 : 첫 등교 미션 완료 선언',
+            story: '교실 문을 열고 친구들에게 인사하는 마지막 문장을 완성하라!',
+            answerSentence: '오늘부터 우리는 함께 성장하는 거제공고 기술인이다',
+            words: ['거제공고', '오늘부터', '기술인이다', '함께', '우리는', '성장하는'],
+            hint: '정답: 오늘부터 우리는 함께 성장하는 거제공고 기술인이다',
+            clues: [
+              'P1: 오늘부터 우리는',
+              'P2: 함께',
+              'P3: 성장하는',
+              'P4: 거제공고',
+              'P5: 기술인이다'
+            ]
+          }
         ]
       },
+
+      // ==================== 5. [드라마] 기능사 취득 (7단계) ====================
       {
-        stage: 3,
-        type: 'sentence',
-        title: '3단계 : 기숙사 심야 수칙 복원',
-        subtitle: '복도 끝 대형 거울의 저주',
-        story: '복도 끝 거울 앞에 붉은 부적 조각들이 흩어져 있다. 심야 수칙 문장을 올바른 순서대로 배열해 거울의 봉인을 해제하라.',
-        answerSentence: '자정이 넘으면 절대 복도 끝 거울을 보지 마라',
-        words: ['거울을', '자정이', '마라', '절대', '넘으면', '보지', '복도 끝'],
-        hint: '올바른 문장: "자정이 넘으면 절대 복도 끝 거울을 보지 마라"',
-        clues: [
-          { role: 'P1', title: '수칙 제1조 조각', body: '문장의 시작은 시간 조건이다: "자정이 넘으면..."' },
-          { role: 'P2', title: '수칙 제2조 조각', body: '강조 부사 위치: "...넘으면 절대..."' },
-          { role: 'P3', title: '수칙 제3조 조각', body: '장소 지칭: "...절대 복도 끝..."' },
-          { role: 'P4', title: '수칙 제4조 조각', body: '대상 물체: "...복도 끝 거울을..."' },
-          { role: 'P5', title: '수칙 제5조 조각', body: '문장의 끝맺음: "...보지 마라"' }
+        id: 'drama_license',
+        genre: '드라마',
+        title: '기능사 취득',
+        synopsis: '국가기술자격 실기시험 D-Day! 망가진 공구함을 복구하고 합격 도장을 받아라.',
+        prologue: '실기시험 입실 마감까지 딱 20분 남았다! 누군가 섞어놓은 공구함과 시험 수험표를 복구해 감독관에게 최종 작품을 제출하고 기능사 자격증을 취득하라.',
+        difficulty: 3,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 큐넷(Q-Net) 수험번호 확인',
+            story: '실기시험장 입실 단말기에 6자리 수험번호를 입력하라.',
+            answer: '408912',
+            hint: '40 + 89 + 12 = 408912',
+            clues: [
+              'P1: 종목 코드 앞 두 자리 = 40',
+              'P2: 시험장 번호 두 자리 = 89',
+              'P3: 좌석 비번호 두 자리 = 12',
+              'P4: 순서대로 408912를 입력하라.',
+              'P5: 본인 확인이 완료되어야 공구함이 열린다.'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 기름 묻은 버니어캘리퍼스 눈금',
+            story: '공작기계 절삭유가 묻은 측정 기록지를 닦아내고 정밀 치수 6자리를 읽어라.',
+            hiddenText: 'MEASURE : 125 - 045',
+            answer: '125045',
+            hint: '절삭유를 문지르면 125-045가 나타납니다. 125045를 입력하세요.',
+            clues: [
+              'P1: 화면의 기름 얼룩을 문질러 수치를 확인하라.',
+              'P2: 외경 125mm, 내경 045mm를 뜻한다.',
+              'P3: 공차 범위 ±0.05mm 이내의 핵심 치수다.',
+              'P4: 125045를 공작기계 제어반에 입력하라.',
+              'P5: 소수점 없이 6자리 정수로 입력한다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '3단계 : 실기시험 유의사항 복원',
+            story: '감독관이 강조한 실기시험 핵심 수칙을 올바른 문장으로 완성하라.',
+            answerSentence: '도면의 치수와 공차를 정확히 확인하고 가공하라',
+            words: ['정확히', '도면의', '가공하라', '치수와 공차를', '확인하고'],
+            hint: '정답: 도면의 치수와 공차를 정확히 확인하고 가공하라',
+            clues: [
+              'P1: 도면의',
+              'P2: 치수와 공차를',
+              'P3: 정확히',
+              'P4: 확인하고',
+              'P5: 가공하라'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '4단계 : CNC 선반 가공 조건 세팅',
+            story: '가공 시작 전 제어 패널의 6개 옵션 스위치를 올바르게 설정하라.',
+            breakerLabels: ['OPT1 절삭유', 'OPT2 드라이런', 'OPT3 주축정회전', 'OPT4 자동문잠금', 'OPT5 단일블록', 'OPT6 비상정지'],
+            answerBreakers: [true, false, true, true, false, false],
+            hint: 'OPT1, OPT3, OPT4 ON / OPT2, OPT5, OPT6 OFF',
+            clues: [
+              'P1: OPT1(절삭유) ON, OPT2(드라이런)는 OFF',
+              'P2: OPT3(주축정회전)과 OPT4(자동문잠금)는 반드시 ON',
+              'P3: OPT5(단일블록)와 OPT6(비상정지)는 OFF로 해제',
+              'P4: 안전문이 잠겨야 주축이 회전한다.',
+              'P5: 총 3개의 스위치가 ON 상태다.'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 바뀌어버린 실기 작품 찾기',
+            story: '내 작품과 바뀐 [응시자]와 내 작품을 구분할 [고유 표식]을 찾아라.',
+            suspects: ['옆자리 13번 수험생', '실습실 도우미', '감독관 보조원', '오전반 응시자'],
+            objects: ['모서리 C2 챔퍼 각인', '붉은 매직 표시', '테이프 조각', '줄자 눈금 흠집'],
+            answerSuspect: '옆자리 13번 수험생',
+            answerObject: '모서리 C2 챔퍼 각인',
+            hint: '인물: 옆자리 13번 수험생 / 사물: 모서리 C2 챔퍼 각인',
+            clues: [
+              'P1: 제출함 앞에서 12번과 13번 작품이 나란히 놓여 있었다.',
+              'P2: 내 작품 밑면에는 도면 지시대로 [모서리 C2 챔퍼 각인]을 새겼다.',
+              'P3: 13번 수험생이 실수로 내 작품을 자기 번호칸에 올렸다.',
+              'P4: 매직이나 테이프 표식은 실격 사유라 쓰지 않았다.',
+              'P5: 제출 마감 전 13번 수험생에게 양해를 구해 작품을 교환하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : 합격 점수 산출 코드',
+            story: '필기 점수 75점, 실기 점수 88점, 합격 기준 60점을 순서대로 입력하라.',
+            answer: '758860',
+            hint: '75 + 88 + 60 = 758860',
+            clues: [
+              'P1: 필기 시험 획득 점수 = 75',
+              'P2: 실기 시험 획득 점수 = 88',
+              'P3: 국가기술자격 합격 커트라인 = 60',
+              'P4: 758860이 자격증 발급 승인 번호다.',
+              'P5: 60점 이상이면 최종 합격이다!'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '7단계 : 기능사 최종 합격 선언',
+            story: '자격증 발급 버튼을 누르며 외치는 마지막 문장을 완성하라!',
+            answerSentence: '땀과 노력으로 국가기술자격 기능사를 당당히 취득했다',
+            words: ['기능사를', '땀과 노력으로', '취득했다', '국가기술자격', '당당히'],
+            hint: '정답: 땀과 노력으로 국가기술자격 기능사를 당당히 취득했다',
+            clues: [
+              'P1: 땀과 노력으로',
+              'P2: 국가기술자격',
+              'P3: 기능사를',
+              'P4: 당당히',
+              'P5: 취득했다'
+            ]
+          }
         ]
       },
+
+      // ==================== 6. [드라마] 내일은 용접공 (7단계) ====================
       {
-        stage: 4,
-        type: 'breaker',
-        title: '4단계 : 지하 배전반 비상 전력 복구',
-        subtitle: '전기과 실습실 계통도 해독',
-        story: '엘리베이터와 비상구를 열려면 지하 배전반의 6개 차단기(SW1~SW6) 중 정확한 스위치만 ON으로 올려야 한다. 팀원들의 회로 메모를 확인하라!',
-        // 정답 상태: SW1(ON), SW2(OFF), SW3(ON), SW4(ON), SW5(OFF), SW6(ON) -> [true, false, true, true, false, true]
-        answerBreakers: [true, false, true, true, false, true],
-        hint: 'SW1(ON), SW2(OFF), SW3(ON), SW4(ON), SW5(OFF), SW6(ON) 상태로 맞춘 뒤 전력 공급 버튼을 누르세요.',
-        clues: [
-          { role: 'P1 (전기과)', title: '주전원 계통도', body: 'SW1(메인)은 반드시 ON이어야 하며, SW2(구관 난방)는 과부하로 OFF 해야 한다.' },
-          { role: 'P2 (전자과)', title: '비상등 라인 메모', body: 'SW3(비상등)과 SW4(자동문)는 둘 다 ON 상태여야 전류가 흐른다.' },
-          { role: 'P3 (기계과)', title: '보일러실 경고문', body: 'SW5(폐쇄구역)는 절대 올리지 마라(OFF 유지).' },
-          { role: 'P4 (조선용접과)', title: '접지 확인서', body: '마지막 SW6(보조전원)을 ON으로 올려야 전체 회로가 닫힌다.' },
-          { role: 'P5 (스마트팩토리)', title: '배전반 점검표', body: '총 4개의 스위치가 ON, 2개의 스위치가 OFF 상태가 정상이다.' }
+        id: 'drama_welder',
+        genre: '드라마',
+        title: '내일은 용접공',
+        synopsis: '전국기능경기대회 전날 밤, 사라진 연습용 시편과 비밀 비법 노트를 찾아내라.',
+        prologue: '내일이면 전국기능경기대회 결승전! 그런데 밤새 연습하던 특수 합금 시편과 선배가 물려준 비법 노트가 감쪽같이 사라졌다. 20분 안에 단서를 찾아 시편을 복구하라.',
+        difficulty: 3,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 대회 선수촌 숙소 금고',
+            story: '합숙소 개인 금고에 비법 노트를 넣어두었다. 6자리 비밀번호를 입력하라.',
+            answer: '100499',
+            hint: '1004(천사) + 99(목표점수) = 100499',
+            clues: [
+              'P1: 어머니가 지어주신 행운의 숫자 4자리 = 1004',
+              'P2: 이번 대회 목표 점수 두 자리 = 99',
+              'P3: 100499를 입력하면 금고가 열린다.',
+              'P4: 금고 안에는 비드 파형 분석표가 들어있다.',
+              'P5: 숫자 6자리를 정확히 눌러라.'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 비법 노트의 숨겨진 자세 각도',
+            story: '노트 페이지에 묻은 슬래그 가루를 닦아내고 최적의 토치 각도를 확인하라.',
+            hiddenText: 'ANGLE : 075 - 015',
+            answer: '075015',
+            hint: '가루를 문지르면 075-015가 나타납니다. 075015를 입력하세요.',
+            clues: [
+              'P1: 노트 중앙의 회색 가루를 손가락으로 문질러라.',
+              'P2: 진행각 075도, 작업각 015도를 의미한다.',
+              'P3: 첫 자리 0을 포함해 075015를 입력하라.',
+              'P4: 이 각도를 유지해야 언더컷이 생기지 않는다.',
+              'P5: 하이픈은 빼고 6자리 숫자만 입력한다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '3단계 : 완벽한 비드 형성을 위한 비결',
+            story: '선배의 비법 노트 첫 장에 적힌 핵심 문장을 완성하라.',
+            answerSentence: '일정한 속도와 아크 길이를 유지하며 흔들림 없이 용접하라',
+            words: ['유지하며', '일정한 속도와', '용접하라', '아크 길이를', '흔들림 없이'],
+            hint: '정답: 일정한 속도와 아크 길이를 유지하며 흔들림 없이 용접하라',
+            clues: [
+              'P1: 일정한 속도와',
+              'P2: 아크 길이를',
+              'P3: 유지하며',
+              'P4: 흔들림 없이',
+              'P5: 용접하라'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '4단계 : TIG 용접기 펄스 파형 설정',
+            story: '알루미늄 시편 용접을 위해 TIG 용접기 전면 스위치 6개를 세팅하라.',
+            breakerLabels: ['SW1 알곤가스', 'SW2 직류DC', 'SW3 교류AC', 'SW4 고주파', 'SW5 수냉쿨러', 'SW6 크레이터'],
+            answerBreakers: [true, false, true, true, true, true],
+            hint: 'SW2(직류DC)만 OFF, 나머지 5개는 모두 ON',
+            clues: [
+              'P1: 알루미늄 용접이므로 SW2(직류DC)는 OFF, SW3(교류AC)는 ON',
+              'P2: SW1(알곤가스)과 SW4(고주파)는 반드시 ON',
+              'P3: 토치 과열 방지를 위해 SW5(수냉쿨러) ON',
+              'P4: 끝부분 결함 방지를 위해 SW6(크레이터)도 ON',
+              'P5: 6개 중 오직 SW2만 OFF 상태다.'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 시편을 치워둔 장본인 찾기',
+            story: '우리의 연습 시편을 다른 곳으로 옮겨둔 [인물]과 [보관 장소]를 찾아라.',
+            suspects: ['용접부 담당 선생님', '타학교 정찰대원', '청소 용역 직원', '후배 보조 선수'],
+            objects: ['비파괴 X-ray 검사실', '고철 수거함', '시편 건조기 내부', '트럭 적재함'],
+            answerSuspect: '용접부 담당 선생님',
+            answerObject: '시편 건조기 내부',
+            hint: '인물: 용접부 담당 선생님 / 장소: 시편 건조기 내부',
+            clues: [
+              'P1: 시편이 습기를 먹지 않도록 선생님이 밤 11시에 따로 보관하셨다.',
+              'P2: 온도 150도로 유지되는 [시편 건조기 내부]에 안전하게 들어있다.',
+              'P3: 고철 수거함이나 외부인 침입 흔적은 전혀 없다.',
+              'P4: 담당 선생님이 남긴 쪽지가 건조기 문에 붙어있다.',
+              'P5: 건조기 문을 열고 최상급 시편을 회수하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : X-ray 비파괴 검사 통과 코드',
+            story: '결함 0건, 인장강도 540MPa, 굽힘각도 180도를 순서대로 입력하라.',
+            answer: '054018',
+            hint: '0 + 540 + 18 = 054018 (또는 단서 조합)',
+            clues: [
+              'P1: 내부 기공 결함 개수 = 0 (첫 자리)',
+              'P2: 인장강도 측정값 = 540 (2~4번째 자리)',
+              'P3: 굽힘 시험 합격 각도 180도의 앞 두 자리 = 18 (끝 2자리)',
+              'P4: 054018을 입력하면 검사 합격증이 출력된다.',
+              'P5: 완벽한 용접 품질이 입증되었다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '7단계 : 전국기능경기대회 출정 선언',
+            story: '내일 금메달을 향해 다짐하는 마지막 문장을 완성하라!',
+            answerSentence: '대한민국 최고의 용접 명장을 향해 거침없이 도전한다',
+            words: ['용접 명장을', '대한민국 최고의', '도전한다', '향해', '거침없이'],
+            hint: '정답: 대한민국 최고의 용접 명장을 향해 거침없이 도전한다',
+            clues: [
+              'P1: 대한민국 최고의',
+              'P2: 용접 명장을',
+              'P3: 향해',
+              'P4: 거침없이',
+              'P5: 도전한다'
+            ]
+          }
         ]
       },
+
+      // ==================== 7. [드라마] 취업은 공고 (7단계) ====================
       {
-        stage: 5,
-        type: 'deduction',
-        title: '5단계 : 사라진 당직 사감의 정체',
-        subtitle: '현장 단서 수집 및 범인·증거물 추리',
-        story: '사감실 바닥에 혈흔 대신 수상한 흔적들이 남아있다. 4가지 핵심 단서를 종합해 사감을 가둔 [진범]과 결정적 [증거물]을 지목하라.',
-        suspects: ['야간 경비원 박씨', '3학년 용접부 주장', '전학생 강민준', '전기과 실습조교'],
-        objects: ['고압 절연장갑', '아크 용접 토치', '마스터키 묶음', '무전기 배터리'],
-        answerSuspect: '3학년 용접부 주장',
-        answerObject: '아크 용접 토치',
-        hint: '실습실 철문을 안쪽에서 녹여 용접한 흔적과 3학년 용접부 실습 일지를 대조하면 진범은 [3학년 용접부 주장], 증거물은 [아크 용접 토치]입니다.',
-        clues: [
-          { role: 'P1', title: '단서 #1 : 철문 경첩 상태', body: '출입문 경첩이 열쇠로 잠긴 것이 아니라 고열의 불꽃으로 녹아 용접되어 있다.' },
-          { role: 'P2', title: '단서 #2 : 바닥의 잔해', body: '바닥에 떨어진 탄화 슬래그 가루와 타버린 가죽 용접 앞치마 조각이 발견됐다.' },
-          { role: 'P3', title: '단서 #3 : 야간 실습실 출입부', body: '23:40분 마지막으로 용접 실습실 장비를 반출한 기록: "3학년 용접부 주장"' },
-          { role: 'P4', title: '단서 #4 : CCTV 사각지대', body: '경비원 박씨는 1층 정문에 있었고, 4층 복도 끝에서 푸른 아크 불꽃이 목격됐다.' },
-          { role: 'P5', title: '단서 #5 : 공구함 분실 목록', body: '오늘 밤 용접 실습실에서 사라진 장비는 휴대용 [아크 용접 토치] 1대뿐이다.' }
+        id: 'drama_job',
+        genre: '드라마',
+        title: '취업은 공고',
+        synopsis: '최종 임원 면접 20분 전! 흩어진 포트폴리오와 자기소개서 핵심 문장을 완성하라.',
+        prologue: '대기업 공채 최종 면접 대기실, 긴장한 나머지 USB 파일이 잠기고 포트폴리오 출력물이 섞여버렸다. 면접관 호명 전 20분 안에 완벽한 면접 준비를 마쳐라!',
+        difficulty: 2,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 취업지원실 클라우드 잠금 해제',
+            story: '면접 접수번호와 면접실 호수를 조합해 포트폴리오 파일을 열어라.',
+            answer: '301509',
+            hint: '301 + 509 = 301509',
+            clues: [
+              'P1: 최종 면접 수험번호 뒤 3자리 = 301',
+              'P2: 제1면접장 호실 번호 = 509',
+              'P3: 301509를 입력하면 PDF 파일이 열린다.',
+              'P4: 취업부장 선생님이 문자로 보내주신 번호다.',
+              'P5: 6자리 숫자를 순서대로 눌러라.'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 모의면접 피드백 메모 복원',
+            story: '화이트보드 지우개 가루가 묻은 합격 전략 숫자를 닦아내어 확인하라.',
+            hiddenText: 'STAR KEY : 950 - 100',
+            answer: '950100',
+            hint: '가루를 문지르면 950-100이 나타납니다. 950100을 입력하세요.',
+            clues: [
+              'P1: 화면의 회색 가루를 손가락으로 문질러라.',
+              'P2: 출석률 95.0%(950)와 열정 100%(100)를 상징한다.',
+              'P3: 950100을 입력해 면접 시뮬레이터를 가동하라.',
+              'P4: 성실함은 고졸 채용에서 가장 중요한 평가 요소다.',
+              'P5: 하이픈 없이 6자리를 입력하라.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '3단계 : 1분 자기소개 핵심 문장 완성',
+            story: '면접관의 마음을 사로잡을 1분 자기소개 결론 문장을 배열하라.',
+            answerSentence: '현장 실무 역량과 성실함을 갖춘 준비된 인재입니다',
+            words: ['성실함을 갖춘', '현장 실무 역량과', '인재입니다', '준비된'],
+            hint: '정답: 현장 실무 역량과 성실함을 갖춘 준비된 인재입니다',
+            clues: [
+              'P1: 현장 실무 역량과',
+              'P2: 성실함을 갖춘',
+              'P3: 준비된',
+              'P4: 인재입니다',
+              'P5: 네 조각을 자신감 있게 연결하라.'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '4단계 : 화상 면접 장비 최종 체크',
+            story: '비대면 임원 면접 부스의 방송 장비 6개를 정상 상태로 세팅하라.',
+            breakerLabels: ['CAM 웹캠', 'MIC 마이크', 'LED 조명', 'BGM 배경음', 'NET 유선랜', 'POP 알림창'],
+            answerBreakers: [true, true, true, false, true, false],
+            hint: 'CAM, MIC, LED, NET ON / BGM, POP OFF',
+            clues: [
+              'P1: CAM(웹캠), MIC(마이크), LED(조명)는 모두 ON',
+              'P2: BGM(배경음)은 면접 방해 요소이므로 OFF',
+              'P3: NET(유선랜)은 끊김 방지를 위해 ON',
+              'P4: POP(알림창)은 화면 가림 방지를 위해 OFF',
+              'P5: 총 4개 ON, 2개 OFF가 완벽한 세팅이다.'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 합격 기원 선물을 보낸 멘토',
+            story: '면접 대기실로 응원 메시지를 보낸 [졸업생 멘토]와 [응원 물품]을 맞혀라.',
+            suspects: ['작년 공채 합격 선배', '학교 지킴이 아저씨', '서점 사장님', '버스 기사님'],
+            objects: ['맞춤형 면접 넥타이', '축구공', '용접 마스크', '만화책 전집'],
+            answerSuspect: '작년 공채 합격 선배',
+            answerObject: '맞춤형 면접 넥타이',
+            hint: '인물: 작년 공채 합격 선배 / 사물: 맞춤형 면접 넥타이',
+            clues: [
+              'P1: 후배의 정장 차림을 위해 기업 상징색이 들어간 선물이 도착했다.',
+              'P2: 상자 안에는 [맞춤형 면접 넥타이]와 손편지가 들어있다.',
+              'P3: 보낸 사람은 같은 과를 졸업한 "작년 공채 합격 선배"다.',
+              'P4: 편지에는 "긴장하지 말고 실습한 대로만 말해!"라고 적혀 있다.',
+              'P5: 넥타이를 매고 당당히 면접실로 입장하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : 보유 자격증 가산점 합산 코드',
+            story: '자격증 3개(03), 봉사시간 45시간(45), 토익스피킹 레벨6(06)을 순서대로 입력하라.',
+            answer: '034506',
+            hint: '03 + 45 + 06 = 034506',
+            clues: [
+              'P1: 취득 국가기술자격증 3개 = 03',
+              'P2: 교내외 봉사활동 시간 = 45',
+              'P3: 외국어 회화 등급 6급 = 06',
+              'P4: 034506을 입력하면 서류 점수가 확정된다.',
+              'P5: 앞자리 0을 포함해 6자리를 입력하라.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '7단계 : 최종 합격 포부 한마디',
+            story: '마지막 질문에 답하며 면접을 마무리하는 문장을 완성하라!',
+            answerSentence: '입사 후 회사의 미래를 이끄는 핵심 기술자가 되겠습니다',
+            words: ['미래를 이끄는', '입사 후', '되겠습니다', '회사의', '핵심 기술자가'],
+            hint: '정답: 입사 후 회사의 미래를 이끄는 핵심 기술자가 되겠습니다',
+            clues: [
+              'P1: 입사 후',
+              'P2: 회사의',
+              'P3: 미래를 이끄는',
+              'P4: 핵심 기술자가',
+              'P5: 되겠습니다'
+            ]
+          }
         ]
       },
+
+      // ==================== 8. [추리] 니가 한전에 간다고? (8단계) ====================
       {
-        stage: 6,
-        type: 'keypad6',
-        title: '6단계 : 구관 정문 전자 도어락',
-        subtitle: '5인 전공 암호표 합산',
-        story: '드디어 구관 1층 정문 앞이다. 전자 도어락에는 각 학과별 암호 수식이 걸려 있다. 팀원 5명의 수식 결과를 순서대로 배열해 6자리 마스터 코드를 입력하라!',
-        answer: '739204',
-        hint: 'P1(7) + P2(3) + P3(9) + P4(20) + P5(4) -> 정답은 739204 입니다.',
-        clues: [
-          { role: 'P1 (1번째 자리)', title: '기계과 기어비 계산', body: '구동 기어 21T ÷ 피동 기어 3T = [ ? ]\n(이 숫자가 6자리 코드의 1번째 자리다)' },
-          { role: 'P2 (2번째 자리)', title: '전기과 옴의 법칙', body: '전압 12V ÷ 저항 4Ω = [ ? ]A\n(이 숫자가 6자리 코드의 2번째 자리다)' },
-          { role: 'P3 (3번째 자리)', title: '전자과 논리회로', body: '1001(2진수)을 10진수로 변환하면 = [ ? ]\n(이 숫자가 6자리 코드의 3번째 자리다)' },
-          { role: 'P4 (4~5번째 자리)', title: '조선용접과 도면 축척', body: '제한시간 20분 그대로 입력 = [ 20 ]\n(이 두 숫자가 4번째, 5번째 자리다)' },
-          { role: 'P5 (6번째 자리)', title: '구관 층수 코드', body: '우리가 탈출해 내려온 층수: 구관 [ 4 ]층\n(이 숫자가 마지막 6번째 자리다)' }
+        id: 'mystery_kepco',
+        genre: '추리',
+        title: '니가 한전에 간다고?',
+        synopsis: '한국전력공사 최종 추천자 명단 유출 사건! 조작된 점수와 진범을 추적하라.',
+        prologue: '한국전력공사(KEPCO) 고졸 공채 학교장 추천 최종 발표 20분 전, 추천 위원회 서버에서 1등 후보자의 가산점 기록이 삭제되었다! 감사팀이 되어 진범을 밝혀내라.',
+        difficulty: 4,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 한전 추천 위원회 보안 로그',
+            story: '서버 침입 시각과 접속 단말기 번호를 조합해 감사 시스템을 열어라.',
+            answer: '021408',
+            hint: '02(새벽 2시) + 14(14분) + 08(8번 PC) = 021408',
+            clues: [
+              'P1: 비인가 접속 발생 시각: 새벽 02시 14분 → 0214',
+              'P2: 접속이 이루어진 전산실 PC 번호: 08번 → 08',
+              'P3: 021408을 입력하면 삭제된 백업 로그가 복구된다.',
+              'P4: 새벽 시간대 학교에 남아있던 인물을 추적해야 한다.',
+              'P5: 6자리 숫자를 순서대로 입력하라.'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 파쇄기에서 복원한 원본 성적표',
+            story: '파쇄기 통에서 건져낸 성적표의 검은 잉크 얼룩을 닦아 원본 점수를 확인하라.',
+            hiddenText: 'ORIGINAL : 985 - 240',
+            answer: '985240',
+            hint: '얼룩을 문지르면 985-240이 나타납니다. 985240을 입력하세요.',
+            clues: [
+              'P1: 화면의 잉크 얼룩을 손가락으로 문질러라.',
+              'P2: 원래 1등 후보자의 환산 점수는 985.240점이었다.',
+              'P3: 985240을 입력해 성적 데이터 무결성을 복원하라.',
+              'P4: 누군가 의도적으로 점수를 낮춰 입력했다.',
+              'P5: 하이픈 없이 6자리를 입력하라.'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '3단계 : 전산실 CCTV 백업 서버 복구',
+            story: '지워진 CCTV 영상을 살리기 위해 백업 스토리지 스위치 6개를 올바르게 켜라.',
+            breakerLabels: ['RAID1 미러', 'RAID2 포맷', 'RAID3 복구', 'RAID4 전원', 'RAID5 덮어쓰기', 'RAID6 잠금'],
+            answerBreakers: [true, false, true, true, false, true],
+            hint: 'RAID1, RAID3, RAID4, RAID6 ON / RAID2, RAID5 OFF',
+            clues: [
+              'P1: RAID1(미러) ON, RAID2(포맷)는 데이터 파괴 위험으로 OFF',
+              'P2: RAID3(복구)과 RAID4(전원)는 반드시 ON',
+              'P3: RAID5(덮어쓰기)는 절대 누르지 마라 (OFF)',
+              'P4: RAID6(잠금)을 ON으로 올려 추가 변조를 막아라.',
+              'P5: 총 4개 ON, 2개 OFF가 정답이다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '4단계 : 익명 제보 이메일 해독',
+            story: '감사팀 앞으로 도착한 내부 제보 메일의 암호 문장을 올바르게 배열하라.',
+            answerSentence: '새벽 두시에 전산실 열쇠를 빌려간 자가 진범이다',
+            words: ['전산실 열쇠를', '새벽 두시에', '진범이다', '빌려간 자가'],
+            hint: '정답: 새벽 두시에 전산실 열쇠를 빌려간 자가 진범이다',
+            clues: [
+              'P1: 새벽 두시에',
+              'P2: 전산실 열쇠를',
+              'P3: 빌려간 자가',
+              'P4: 진범이다',
+              'P5: 당직실 열쇠 대여 대장을 확인하라.'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 추천 명단을 조작한 진범 특정',
+            story: '알리바이와 물증을 대조해 성적을 조작한 [진범]과 [결정적 증거]를 지목하라.',
+            suspects: ['2순위 후보자 최모군', '전산실 관리 조교', '1순위 후보자 김모군', '야간 순찰 경비원'],
+            objects: ['위조된 열쇠 대여증', '커피 종이컵', '한전 기업 분석집', '무선 마우스'],
+            answerSuspect: '2순위 후보자 최모군',
+            answerObject: '위조된 열쇠 대여증',
+            hint: '용의자: 2순위 후보자 최모군 / 증거물: 위조된 열쇠 대여증',
+            clues: [
+              'P1: 성적 조작으로 가장 큰 이득을 보는 인물은 2순위 후보자다.',
+              'P2: 당직실 열쇠 대장에 필체가 다른 [위조된 열쇠 대여증]이 끼워져 있었다.',
+              'P3: CCTV에 모자를 눌러쓴 "2순위 후보자 최모군"이 찍혔다.',
+              'P4: 전산실 조교는 어제 연차 휴가 중이었다.',
+              'P5: 진범과 증거물을 선택해 감사 보고서를 제출하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : 한국전력공사 인사팀 전송 코드',
+            story: '정당한 1순위 후보자의 추천서를 한전 본사로 재전송할 6자리 승인 코드를 입력하라.',
+            answer: '202601',
+            hint: '2026(채용년도) + 01(추천순위 1위) = 202601',
+            clues: [
+              'P1: 공채 선발 연도 4자리 = 2026',
+              'P2: 학교장 추천 1순위 코드 = 01',
+              'P3: 202601을 입력하면 암호화 전송이 시작된다.',
+              'P4: 조작된 명단은 즉시 폐기 처리된다.',
+              'P5: 6자리 숫자를 정확히 입력하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '7단계 : 감사 위원회 봉인 해제 키',
+            story: '사건 종결 보고서를 잠금 해제할 마지막 6자리 확인 번호를 입력하라.',
+            answer: '119112',
+            hint: '119 + 112 = 119112',
+            clues: [
+              'P1: 긴급 구조 번호 3자리 = 119',
+              'P2: 범죄 신고 번호 3자리 = 112',
+              'P3: 두 번호를 이어 붙인 119112가 감사 종결 코드다.',
+              'P4: 모든 부정행위가 투명하게 밝혀졌다.',
+              'P5: 119112를 입력하라.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '8단계 : 공정 채용 수호 선언',
+            story: '사건을 해결하고 정당한 합격자를 지켜낸 마지막 문장을 완성하라!',
+            answerSentence: '거짓을 바로잡고 정당한 노력의 결과를 지켜냈다',
+            words: ['정당한 노력의', '거짓을', '지켜냈다', '바로잡고', '결과를'],
+            hint: '정답: 거짓을 바로잡고 정당한 노력의 결과를 지켜냈다',
+            clues: [
+              'P1: 거짓을',
+              'P2: 바로잡고',
+              'P3: 정당한 노력의',
+              'P4: 결과를',
+              'P5: 지켜냈다'
+            ]
+          }
         ]
       },
+
+      // ==================== 9. [추리] 미쳤어?! 삼성전자 (8단계) ====================
       {
-        stage: 7,
-        type: 'sentence',
-        title: '7단계 : 최종 봉인 해제 선언문',
-        subtitle: '마지막 문을 여는 탈출 주문',
-        story: '정문 철창이 열리기 직전, 마지막 음성 인식 패널이 작동했다. 아래 단어 조각을 조합해 최종 탈출 선언문을 완성하라!',
-        answerSentence: '우리는 무사히 거제공고 구관 기숙사를 탈출한다',
-        words: ['구관', '탈출한다', '우리는', '거제공고', '기숙사를', '무사히'],
-        hint: '올바른 문장: "우리는 무사히 거제공고 구관 기숙사를 탈출한다"',
-        clues: [
-          { role: 'P1', title: '음성 패드 [1~2어절]', body: '주어와 부사: "우리는 무사히..."' },
-          { role: 'P2', title: '음성 패드 [3어절]', body: '학교 이름: "...거제공고..."' },
-          { role: 'P3', title: '음성 패드 [4어절]', body: '건물 구역: "...구관..."' },
-          { role: 'P4', title: '음성 패드 [5어절]', body: '장소 목적어: "...기숙사를..."' },
-          { role: 'P5', title: '음성 패드 [6어절]', body: '최종 서술어: "...탈출한다"' }
+        id: 'mystery_samsung',
+        genre: '추리',
+        title: '미쳤어?! 삼성전자',
+        synopsis: '삼성전자 마이스터/특성화고 산학장학생 추천서 도난 사건! 용의자 5명의 알리바이를 검증하라.',
+        prologue: '삼성전자 반도체 설비엔지니어 산학장학생 최종 추천서 봉투가 진로상담실에서 감쪽같이 사라졌다! 20분 안에 용의자들의 알리바이 모순을 찾아 추천서를 회수하라.',
+        difficulty: 5,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 진로상담실 스마트 도어락 로그',
+            story: '봉투가 사라진 오후 4시 35분, 상담실 출입 카드 태그 기록 6자리를 입력하라.',
+            answer: '163542',
+            hint: '16(오후 4시) + 35(35분) + 42(카드번호) = 163542',
+            clues: [
+              'P1: 24시간제 기준 오후 4시 35분 = 1635',
+              'P2: 마지막으로 태그된 임시 출입증 번호 = 42',
+              'P3: 163542를 입력하면 출입자 목록이 열린다.',
+              'P4: 임시 출입증은 분실 신고된 카드였다.',
+              'P5: 6자리 숫자를 정확히 입력하라.'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 상담실 책상 위 필압 자국 복원',
+            story: '사라진 봉투 밑에 깔려 있던 메모지의 연필 흑연을 문질러 숨겨진 번호를 찾아라.',
+            hiddenText: 'SEMI KEY : 300 - 002',
+            answer: '300002',
+            hint: '흑연을 문지르면 300-002가 나타납니다. 300002를 입력하세요.',
+            clues: [
+              'P1: 화면의 회색 메모지 영역을 손가락으로 문질러라.',
+              'P2: 반도체 웨이퍼 규격 300mm와 2나노 공정(002)을 뜻한다.',
+              'P3: 300002가 사물함 보조키 번호다.',
+              'P4: 범인이 급하게 메모를 남기고 떠났다.',
+              'P5: 하이픈 없이 6자리를 입력하라.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '3단계 : 알리바이 진술서 모순 찾기',
+            story: '용의자들의 진술 중 거짓말을 가리키는 핵심 추리 문장을 완성하라.',
+            answerSentence: '비 오는 날 운동장에서 축구를 했다는 진술은 거짓이다',
+            words: ['운동장에서', '비 오는 날', '거짓이다', '축구를 했다는', '진술은'],
+            hint: '정답: 비 오는 날 운동장에서 축구를 했다는 진술은 거짓이다',
+            clues: [
+              'P1: 비 오는 날',
+              'P2: 운동장에서',
+              'P3: 축구를 했다는',
+              'P4: 진술은',
+              'P5: 거짓이다'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '4단계 : 교내 무선 AP 위치 추적기',
+            story: '분실된 임시 출입증의 RFID 신호를 잡기 위해 구역별 안테나 6개를 조작하라.',
+            breakerLabels: ['AP1 본관', 'AP2 운동장', 'AP3 별관옥상', 'AP4 체육관', 'AP5 급식실', 'AP6 정문'],
+            answerBreakers: [false, false, true, false, false, false],
+            hint: 'AP3(별관옥상)만 ON, 나머지 5개는 OFF로 설정하세요.',
+            clues: [
+              'P1: 신호 간섭을 막기 위해 딱 1개의 안테나만 켜야 한다.',
+              'P2: 가장 높은 곳인 AP3(별관옥상)에서 강한 신호가 잡혔다.',
+              'P3: 나머지 AP1, AP2, AP4, AP5, AP6은 모두 OFF로 꺼라.',
+              'P4: 범인은 별관 옥상 계단 근처에 숨어있다.',
+              'P5: AP3만 ON으로 설정한 뒤 추적 버튼을 눌러라.'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 추천서를 훔친 범인과 은닉 장소',
+            story: '알리바이가 깨진 [범인]과 추천서 봉투가 숨겨진 [사물]을 지목하라.',
+            suspects: ['운동장 거짓진술 박군', '도서관 사서부원', '매점 아르바이트생', '방송부 촬영팀'],
+            objects: ['옥상 환풍기 덕트함', '축구 골대 그물', '급식실 식판 건조대', '체육관 농구공 바구니'],
+            answerSuspect: '운동장 거짓진술 박군',
+            answerObject: '옥상 환풍기 덕트함',
+            hint: '용의자: 운동장 거짓진술 박군 / 은닉처: 옥상 환풍기 덕트함',
+            clues: [
+              'P1: 오후 4시 30분 거제 지역에는 폭우가 쏟아졌다.',
+              'P2: "운동장에서 축구를 했다"고 주장한 박군의 운동화는 완전히 뽀송했다.',
+              'P3: AP3 신호가 잡힌 별관 옥상의 [옥상 환풍기 덕트함]이 열려 있었다.',
+              'P4: 덕트함 안쪽에서 밀봉된 삼성전자 추천서 봉투가 발견됐다.',
+              'P5: 범인과 은닉 장소를 선택해 추천서를 회수하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : 삼성전자 채용 포털 보안 OTP',
+            story: '추천서 원본 스캔본을 업로드하기 위한 6자리 OTP 번호를 입력하라.',
+            answer: '778899',
+            hint: '77 + 88 + 99 = 778899',
+            clues: [
+              'P1: 보안 토큰 첫 두 자리 = 77',
+              'P2: 보안 토큰 중간 두 자리 = 88',
+              'P3: 보안 토큰 끝 두 자리 = 99',
+              'P4: 778899를 입력하면 공식 추천서 접수가 완료된다.',
+              'P5: 제한 시간이 끝나기 전에 전송하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '7단계 : 산학장학생 최종 등록 확인번호',
+            story: '장학생 등록 시스템의 마지막 6자리 인증 코드를 입력하라.',
+            answer: '100100',
+            hint: '100점 만점에 100점 = 100100',
+            clues: [
+              'P1: 전공 역량 평가 만점 = 100',
+              'P2: 인성 면접 평가 만점 = 100',
+              'P3: 100100을 입력하면 최종 장학생 등록이 확정된다.',
+              'P4: 모든 서류가 정상 처리되었다.',
+              'P5: 6자리 숫자를 눌러라.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '8단계 : 글로벌 반도체 인재 선언',
+            story: '우여곡절 끝에 추천서를 지켜낸 마지막 문장을 완성하라!',
+            answerSentence: '초격차 반도체 기술을 선도하는 핵심 인재로 성장한다',
+            words: ['선도하는', '초격차', '성장한다', '반도체 기술을', '핵심 인재로'],
+            hint: '정답: 초격차 반도체 기술을 선도하는 핵심 인재로 성장한다',
+            clues: [
+              'P1: 초격차',
+              'P2: 반도체 기술을',
+              'P3: 선도하는',
+              'P4: 핵심 인재로',
+              'P5: 성장한다'
+            ]
+          }
+        ]
+      },
+
+      // ==================== 10. [추리] 거제 조선소의 비밀 설계도 (8단계) ====================
+      {
+        id: 'mystery_shipyard',
+        genre: '추리',
+        title: '거제 조선소의 비밀 설계도',
+        synopsis: '차세대 친환경 LNG 운반선 암호화 설계도 유출 위기! 20분 안에 암호를 해독하고 봉인하라.',
+        prologue: '거제 핵심 조선소와 산학협력으로 개발 중인 차세대 LNG 추진선 핵심 설계도가 외부 산업 스파이에게 탈취될 위기에 처했다! 도면 보관실의 보안 시스템을 가동해 설계도를 지켜내라.',
+        difficulty: 5,
+        timeLimitMin: 20,
+        steps: [
+          {
+            type: 'keypad6',
+            title: '1단계 : 선박 설계실 보안 게이트',
+            story: '선박 건조 호선 번호(Hull No.) 6자리를 입력해 설계실로 진입하라.',
+            answer: '254019',
+            hint: '2540 + 19 = 254019',
+            clues: [
+              'P1: 차세대 LNG 운반선 프로젝트 호선 앞 4자리 = 2540',
+              'P2: 선박 블록 구획 번호 2자리 = 19',
+              'P3: 254019를 입력하면 방폭 보안문이 열린다.',
+              'P4: 외부 전송이 시작되기까지 20분 남았다.',
+              'P5: 6자리 숫자를 순서대로 눌러라.'
+            ]
+          },
+          {
+            type: 'scratch',
+            title: '2단계 : 청사진 도면의 암호 좌표 복원',
+            story: '설계 도면 위에 엎질러진 제도용 먹물을 닦아내고 선박 흘수선 수치를 확인하라.',
+            hiddenText: 'DRAFT : 174 - 330',
+            answer: '174330',
+            hint: '먹물을 문지르면 174-330이 나타납니다. 174330을 입력하세요.',
+            clues: [
+              'P1: 화면의 검은 먹물 얼룩을 손가락으로 문질러라.',
+              'P2: 계획 만재흘수 17.4m(174), 전장 330m(330)를 뜻한다.',
+              'P3: 174330이 설계 금고 보조 비밀번호다.',
+              'P4: LNG 화물창 설계의 핵심 제원이다.',
+              'P5: 하이픈 없이 6자리를 입력하라.'
+            ]
+          },
+          {
+            type: 'breaker',
+            title: '3단계 : 외부 위성 통신망 물리 차단',
+            story: '스파이의 데이터 전송을 끊기 위해 통신 서버 6개 회선 중 외부망만 차단하라.',
+            breakerLabels: ['NET1 사내망', 'NET2 위성업링크', 'NET3 보안관제', 'NET4 해외VPN', 'NET5 백업서버', 'NET6 방화벽'],
+            answerBreakers: [true, false, true, false, true, true],
+            hint: 'NET2(위성업링크), NET4(해외VPN) OFF / 나머지 4개 ON',
+            clues: [
+              'P1: NET1(사내망)과 NET3(보안관제)는 반드시 ON 유지',
+              'P2: 유출 통로인 NET2(위성업링크)와 NET4(해외VPN)는 즉시 OFF',
+              'P3: NET5(백업서버)와 NET6(방화벽)는 ON으로 가동하라.',
+              'P4: 총 4개 ON, 2개 OFF 상태가 되면 외부 유출이 중단된다.',
+              'P5: 해외 VPN을 끊는 것이 핵심이다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '4단계 : 설계도 워터마크 암호 문장',
+            story: '진본 설계도임을 증명하는 보안 워터마크 문장을 올바르게 배열하라.',
+            answerSentence: '대한민국 조선 기술의 자부심을 담은 극비 설계도다',
+            words: ['자부심을 담은', '대한민국', '설계도다', '조선 기술의', '극비'],
+            hint: '정답: 대한민국 조선 기술의 자부심을 담은 극비 설계도다',
+            clues: [
+              'P1: 대한민국',
+              'P2: 조선 기술의',
+              'P3: 자부심을 담은',
+              'P4: 극비',
+              'P5: 설계도다'
+            ]
+          },
+          {
+            type: 'deduction',
+            title: '5단계 : 설계실에 잠입한 산업 스파이 색출',
+            story: '방문객 출입 기록과 흔적을 분석해 [스파이]와 [복제 장치]를 지목하라.',
+            suspects: ['가짜 안전점검 컨설턴트', '구내식당 식자재 기사', '정문 경비대장', '선박 도장 반장'],
+            objects: ['초소형 3D 레이저 스캐너', '용접 보안경', '안전모 랜턴', '철제 줄자'],
+            answerSuspect: '가짜 안전점검 컨설턴트',
+            answerObject: '초소형 3D 레이저 스캐너',
+            hint: '용의자: 가짜 안전점검 컨설턴트 / 증거물: 초소형 3D 레이저 스캐너',
+            clues: [
+              'P1: 도면 봉투는 뜯기지 않았으나 입체 형상이 통째로 복제되었다.',
+              'P2: 환기구 선반 위에서 [초소형 3D 레이저 스캐너]가 발견됐다.',
+              'P3: 오늘 예정에 없던 "가짜 안전점검 컨설턴트"가 도면실에 출입했다.',
+              'P4: 식자재 기사와 도장 반장은 도면실 출입 권한이 없다.',
+              'P5: 스파이와 복제 장치를 특정해 보안팀에 인계하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '6단계 : LNG 화물창 극저온 봉인 코드',
+            story: '액화천연가스 저장 온도 영하 163도(163)와 화물창 4기(004)를 조합하라.',
+            answer: '163004',
+            hint: '163 + 004 = 163004',
+            clues: [
+              'P1: 천연가스 액화 온도 -163℃의 숫자 3자리 = 163',
+              'P2: 선박 내 독립형 화물창 4기 = 004',
+              'P3: 163004를 입력하면 금고 1차 빗장이 잠긴다.',
+              'P4: 초저온 단열 기술은 한국 조선소의 핵심 자산이다.',
+              'P5: 6자리 숫자를 정확히 입력하라.'
+            ]
+          },
+          {
+            type: 'keypad6',
+            title: '7단계 : 금고 최종 암호화 키',
+            story: '보안 금고의 마지막 6자리 잠금 코드(880512)를 입력하라.',
+            answer: '880512',
+            hint: '단서 조합: 88 + 05 + 12 = 880512',
+            clues: [
+              'P1: 보안 등급 코드 앞 두 자리 = 88',
+              'P2: 거제 조선소 도크 번호 두 자리 = 05',
+              'P3: 승인 관리자 코드 두 자리 = 12',
+              'P4: 880512를 입력하면 금고가 완전히 봉인된다.',
+              'P5: 이제 마지막 선언문만 남았다.'
+            ]
+          },
+          {
+            type: 'sentence',
+            title: '8단계 : 해양 강국 기술 수호 완료',
+            story: '비밀 설계도를 완벽히 지켜내고 작전을 마무리하는 마지막 문장을 완성하라!',
+            answerSentence: '거제의 바다와 대한민국 조선 기술의 미래를 지켜냈다',
+            words: ['조선 기술의', '거제의 바다와', '지켜냈다', '대한민국', '미래를'],
+            hint: '정답: 거제의 바다와 대한민국 조선 기술의 미래를 지켜냈다',
+            clues: [
+              'P1: 거제의 바다와',
+              'P2: 대한민국',
+              'P3: 조선 기술의',
+              'P4: 미래를',
+              'P5: 지켜냈다'
+            ]
+          }
         ]
       }
     ];
 
-    // -------------------- 4. 유틸리티 함수 --------------------
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const colors = {
-        info: 'bg-zinc-900 border-zinc-700 text-zinc-100',
-        success: 'bg-emerald-950/95 border-emerald-600 text-emerald-200',
-        error: 'bg-red-950/95 border-red-600 text-red-200',
-        warning: 'bg-amber-950/95 border-amber-600 text-amber-200'
-      };
-      el.className = `px-4 py-3 rounded-xl border text-xs font-bold shadow-2xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
-      el.textContent = message;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-8px)';
-        setTimeout(() => el.remove(), 300);
-      }, 2800);
-    }
+    /**
+     * =========================================================================
+     * [모듈 2] js/sync.js
+     * - BroadcastChannel + localStorage 기반 실시간 탭/창 동기화 서비스
+     * - 같은 브라우저의 여러 탭/창에서 동일 팀 코드로 입장 시 진행 단계와 채팅이 즉시 동기화됩니다.
+     * =========================================================================
+     */
+    const SyncService = {
+      channel: null,
+      STORAGE_PREFIX: 'geoje_escape_room_',
+      RANKING_KEY: 'geoje_escape_rankings_v1',
 
-    function switchView(viewId) {
-      ['view-home', 'view-lobby', 'view-game', 'view-ending'].forEach(id => {
-        document.getElementById(id).classList.add('hidden');
-      });
-      document.getElementById(viewId).classList.remove('hidden');
-    }
-
-    function generateRoomCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let code = '';
-      for (let i = 0; i < 6; i++) {
-        code += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
-      return code;
-    }
-
-    function formatTime(sec) {
-      const safeSec = Math.max(0, Math.floor(sec));
-      const m = String(Math.floor(safeSec / 60)).padStart(2, '0');
-      const s = String(safeSec % 60).padStart(2, '0');
-      return `${m}:${s}`;
-    }
-
-    // -------------------- 5. 방 생성 / 입장 / 실시간 동기화 --------------------
-    async function createRoom() {
-      const nickInput = document.getElementById('input-nickname').value.trim();
-      state.nickname = nickInput || `대원_${Math.floor(100 + Math.random() * 900)}`;
-      const code = generateRoomCode();
-      state.roomCode = code;
-      state.playerIndex = 0;
-      state.viewSlot = 0;
-
-      const initialRoom = {
-        code,
-        mode: state.mode,
-        status: 'lobby', // 'lobby' | 'playing' | 'cleared' | 'failed'
-        currentStage: 1,
-        startedAt: null,
-        penaltySeconds: 0,
-        hintsUsed: 0,
-        clearSeconds: null,
-        players: [
-          { uid: currentUser?.uid || 'local-p1', name: state.nickname, slot: 0 }
-        ],
-        messages: [
-          { sender: 'SYSTEM', text: `${state.nickname}님이 탐사대를 결성했습니다.`, ts: Date.now() }
-        ]
-      };
-
-      if (isFirebaseReady && db) {
-        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'escape_rooms', code);
-        await setDoc(roomRef, initialRoom);
-        subscribeToRoom(code);
-      } else {
-        state.roomData = initialRoom;
-        renderLobby();
-        switchView('view-lobby');
-      }
-      showToast(`팀 코드 [${code}]가 생성되었습니다!`, 'success');
-    }
-
-    async function joinRoom() {
-      const nickInput = document.getElementById('input-nickname').value.trim();
-      state.nickname = nickInput || `대원_${Math.floor(100 + Math.random() * 900)}`;
-      const code = document.getElementById('input-room-code').value.trim().toUpperCase();
-
-      if (code.length !== 6) {
-        showToast('6자리 팀 코드를 정확히 입력해주세요.', 'error');
-        return;
-      }
-
-      if (!isFirebaseReady || !db) {
-        showToast('오프라인 시연 모드에서는 [새 방 만들기]로 바로 시작할 수 있습니다.', 'warning');
-        return;
-      }
-
-      try {
-        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'escape_rooms', code);
-        const snap = await getDoc(roomRef);
-        if (!snap.exists()) {
-          showToast('존재하지 않는 팀 코드입니다.', 'error');
-          return;
+      init(onRoomUpdateCallback) {
+        if ('BroadcastChannel' in window) {
+          this.channel = new BroadcastChannel('geoje_escape_sync_bus');
+          this.channel.onmessage = (event) => {
+            if (event.data && event.data.type === 'ROOM_UPDATED') {
+              onRoomUpdateCallback(event.data.room);
+            }
+          };
         }
+        window.addEventListener('storage', (e) => {
+          if (e.key && e.key.startsWith(this.STORAGE_PREFIX) && e.newValue) {
+            try {
+              onRoomUpdateCallback(JSON.parse(e.newValue));
+            } catch (err) {
+              console.warn('Storage parse error:', err);
+            }
+          }
+        });
+      },
 
-        const data = snap.data();
-        if (data.mode === 'solo') {
-          showToast('개인 기록전 방에는 다른 팀원이 입장할 수 없습니다.', 'error');
-          return;
+      saveRoom(room) {
+        try {
+          localStorage.setItem(this.STORAGE_PREFIX + room.code, JSON.stringify(room));
+          if (this.channel) {
+            this.channel.postMessage({ type: 'ROOM_UPDATED', room });
+          }
+        } catch (err) {
+          console.warn('Room save failed:', err);
         }
-        if (data.players.length >= 5) {
-          showToast('정원(최대 5명)이 가득 찼습니다.', 'error');
-          return;
-        }
+      },
 
-        const assignedSlot = data.players.length;
-        const updatedPlayers = [
-          ...data.players,
-          { uid: currentUser?.uid || `guest-${Date.now()}`, name: state.nickname, slot: assignedSlot }
+      getRoom(code) {
+        try {
+          const raw = localStorage.getItem(this.STORAGE_PREFIX + code.toUpperCase());
+          return raw ? JSON.parse(raw) : null;
+        } catch (err) {
+          return null;
+        }
+      },
+
+      getRankings() {
+        const defaults = [
+          { teamName: '전기과_에이스 외 3명', themeTitle: '거제공고 기숙사', mode: 'team', clearSeconds: 584, hintsUsed: 0 },
+          { teamName: '용접명장_김철수', themeTitle: '무한지옥 용접실', mode: 'solo', clearSeconds: 712, hintsUsed: 1 },
+          { teamName: '한전가즈아 외 4명', themeTitle: '니가 한전에 간다고?', mode: 'team', clearSeconds: 825, hintsUsed: 0 },
+          { teamName: '거제조선_설계왕', themeTitle: '거제 조선소의 비밀 설계도', mode: 'solo', clearSeconds: 910, hintsUsed: 1 }
         ];
-        const updatedMessages = [
-          ...(data.messages || []),
-          { sender: 'SYSTEM', text: `${state.nickname}님이 P${assignedSlot + 1} 대원으로 합류했습니다.`, ts: Date.now() }
-        ];
-
-        await setDoc(roomRef, { ...data, players: updatedPlayers, messages: updatedMessages }, { merge: true });
-        state.roomCode = code;
-        state.playerIndex = assignedSlot;
-        state.viewSlot = assignedSlot;
-        subscribeToRoom(code);
-        showToast(`팀 [${code}]에 합류했습니다!`, 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('입장 중 오류가 발생했습니다.', 'error');
-      }
-    }
-
-    function subscribeToRoom(code) {
-      if (state.unsubscribeRoom) state.unsubscribeRoom();
-      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'escape_rooms', code);
-
-      state.unsubscribeRoom = onSnapshot(roomRef, (snap) => {
-        if (!snap.exists()) return;
-        const prevStage = state.roomData?.currentStage;
-        const prevStatus = state.roomData?.status;
-        state.roomData = snap.data();
-
-        // 내 슬롯 인덱스 재확인
-        const me = state.roomData.players.find(p => p.name === state.nickname);
-        if (me) state.playerIndex = me.slot;
-
-        if (state.roomData.status === 'lobby') {
-          renderLobby();
-          switchView('view-lobby');
-        } else if (state.roomData.status === 'playing') {
-          if (prevStatus !== 'playing') {
-            switchView('view-game');
-            startTimerLoop();
-          }
-          if (prevStage !== state.roomData.currentStage) {
-            resetStageInputs();
-            renderStage(state.roomData.currentStage);
-          }
-          updateGameHUD();
-          renderChatMessages();
-        } else if (state.roomData.status === 'cleared' || state.roomData.status === 'failed') {
-          stopTimerLoop();
-          renderEndingScreen();
-          switchView('view-ending');
+        try {
+          const raw = localStorage.getItem(this.RANKING_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return [...parsed, ...defaults].sort((a, b) => a.clearSeconds - b.clearSeconds);
+        } catch (err) {
+          return defaults;
         }
-      }, (error) => {
-        console.error("실시간 동기화 오류:", error);
-      });
-    }
+      },
 
-    async function updateRoomState(patch) {
-      if (!state.roomData) return;
-      const nextData = { ...state.roomData, ...patch };
-      if (isFirebaseReady && db && state.roomCode) {
-        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'escape_rooms', state.roomCode);
-        await setDoc(roomRef, nextData, { merge: true });
-      } else {
-        // 로컬 모드 즉시 반영
-        const prevStage = state.roomData.currentStage;
-        const prevStatus = state.roomData.status;
-        state.roomData = nextData;
-
-        if (nextData.status === 'playing') {
-          if (prevStatus !== 'playing') {
-            switchView('view-game');
-            startTimerLoop();
-          }
-          if (prevStage !== nextData.currentStage) {
-            resetStageInputs();
-            renderStage(nextData.currentStage);
-          }
-          updateGameHUD();
-          renderChatMessages();
-        } else if (nextData.status === 'cleared' || nextData.status === 'failed') {
-          stopTimerLoop();
-          renderEndingScreen();
-          switchView('view-ending');
+      addRanking(record) {
+        try {
+          const raw = localStorage.getItem(this.RANKING_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          list.unshift(record);
+          localStorage.setItem(this.RANKING_KEY, JSON.stringify(list.slice(0, 50)));
+        } catch (err) {
+          console.warn('Ranking save failed:', err);
         }
       }
-    }
+    };
 
-    // -------------------- 6. 대기실 렌더링 --------------------
-    function renderLobby() {
-      const data = state.roomData;
-      if (!data) return;
+    /**
+     * =========================================================================
+     * [모듈 3] js/app.js
+     * - 화면 라우팅, 10개 테마 로비 필터링, 입구/참가자 등록, 인게임 퍼즐 렌더링 엔진
+     * =========================================================================
+     */
+    const App = {
+      state: {
+        currentGenre: '전체',
+        selectedTheme: null,
+        regMode: 'team', // 'team' | 'solo'
+        nickname: '',
+        mySlot: 0,
+        viewSlot: 0,
+        room: null,
+        timerId: null,
+        // 단계별 임시 입력 상태
+        keypadInput: '',
+        selectedWords: [],
+        breakers: [false, false, false, false, false, false],
+        pickedSuspect: null,
+        pickedObject: null,
+        chatOpen: true
+      },
 
-      document.getElementById('lobby-code-display').textContent = data.code;
-      document.getElementById('lobby-mode-badge').textContent = data.mode === 'team' ? '👥 팀 대항전 (최대 5인)' : '⏱️ 개인 기록전 (1인)';
-      document.getElementById('lobby-player-count').textContent = data.players.length;
+      init() {
+        SyncService.init((updatedRoom) => {
+          if (this.state.room && updatedRoom.code === this.state.room.code) {
+            const prevStep = this.state.room.currentStep;
+            const prevStatus = this.state.room.status;
+            this.state.room = updatedRoom;
 
-      const listEl = document.getElementById('lobby-player-list');
-      listEl.innerHTML = '';
-
-      const roles = ['전기과 단서 담당', '기계과 단서 담당', '조선용접과 담당', '스마트팩토리 담당', '전자과 단서 담당'];
-
-      for (let i = 0; i < 5; i++) {
-        const player = data.players[i];
-        const isLockedBySolo = data.mode === 'solo' && i > 0;
-        const slotDiv = document.createElement('div');
-
-        if (player) {
-          slotDiv.className = 'flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-emerald-800/50';
-          slotDiv.innerHTML = `
-            <div class="flex items-center gap-2.5">
-              <span class="w-7 h-7 rounded-lg bg-red-600 text-white font-mono-code text-xs font-bold flex items-center justify-center">P${i + 1}</span>
-              <div>
-                <div class="text-sm font-bold text-white flex items-center gap-1.5">
-                  ${player.name}
-                  ${i === 0 ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">방장</span>' : ''}
-                </div>
-                <div class="text-[11px] text-zinc-400">${roles[i]}</div>
-              </div>
-            </div>
-            <span class="text-xs text-emerald-400 font-semibold">준비 완료</span>
-          `;
-        } else {
-          slotDiv.className = 'flex items-center justify-between p-3 rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 opacity-60';
-          slotDiv.innerHTML = `
-            <div class="flex items-center gap-2.5">
-              <span class="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-500 font-mono-code text-xs font-bold flex items-center justify-center">P${i + 1}</span>
-              <div>
-                <div class="text-xs font-medium text-zinc-500">${isLockedBySolo ? '개인전 모드 비활성 슬롯' : '팀원 입장 대기 중...'}</div>
-                <div class="text-[10px] text-zinc-600">${roles[i]}</div>
-              </div>
-            </div>
-            <span class="text-[11px] text-zinc-600">${isLockedBySolo ? '잠김' : '빈 자리'}</span>
-          `;
-        }
-        listEl.appendChild(slotDiv);
-      }
-    }
-
-    async function startGame() {
-      if (!state.roomData) return;
-      state.viewSlot = state.playerIndex;
-      await updateRoomState({
-        status: 'playing',
-        currentStage: 1,
-        startedAt: Date.now(),
-        penaltySeconds: 0,
-        hintsUsed: 0
-      });
-    }
-
-    // -------------------- 7. 타이머 및 상단 HUD --------------------
-    function getRemainingSeconds() {
-      if (!state.roomData || !state.roomData.startedAt) return TOTAL_SECONDS;
-      const elapsed = Math.floor((Date.now() - state.roomData.startedAt) / 1000);
-      const penalty = state.roomData.penaltySeconds || 0;
-      return TOTAL_SECONDS - elapsed - penalty;
-    }
-
-    function startTimerLoop() {
-      stopTimerLoop();
-      updateTimerUI();
-      state.timerInterval = setInterval(() => {
-        const rem = getRemainingSeconds();
-        updateTimerUI();
-        if (rem <= 0 && state.roomData?.status === 'playing') {
-          stopTimerLoop();
-          updateRoomState({ status: 'failed', clearSeconds: TOTAL_SECONDS });
-        }
-      }, 1000);
-    }
-
-    function stopTimerLoop() {
-      if (state.timerInterval) {
-        clearInterval(state.timerInterval);
-        state.timerInterval = null;
-      }
-    }
-
-    function updateTimerUI() {
-      const rem = getRemainingSeconds();
-      const timerEl = document.getElementById('hud-timer');
-      const boxEl = document.getElementById('hud-timer-box');
-      timerEl.textContent = formatTime(rem);
-
-      if (rem <= 180) {
-        timerEl.classList.add('text-red-500');
-        boxEl.classList.add('border-red-600');
-      } else {
-        timerEl.classList.remove('text-red-500');
-        boxEl.classList.remove('border-red-600');
-      }
-    }
-
-    function updateGameHUD() {
-      const data = state.roomData;
-      if (!data) return;
-      const stageNum = data.currentStage;
-      document.getElementById('hud-stage-num').textContent = stageNum;
-      document.getElementById('hud-team-code').textContent = `#${data.code}`;
-
-      for (let i = 1; i <= 7; i++) {
-        const bar = document.getElementById(`prog-${i}`);
-        if (i < stageNum) {
-          bar.className = 'h-1.5 rounded-full bg-emerald-500 transition-all';
-        } else if (i === stageNum) {
-          bar.className = 'h-1.5 rounded-full bg-red-600 transition-all';
-        } else {
-          bar.className = 'h-1.5 rounded-full bg-zinc-800 transition-all';
-        }
-      }
-
-      // 시점 전환 버튼 활성화 표시
-      document.querySelectorAll('.persp-btn').forEach(btn => {
-        const slot = Number(btn.dataset.slot);
-        if (slot === state.viewSlot) {
-          btn.className = 'persp-btn px-2 py-0.5 rounded text-[11px] font-mono-code font-bold bg-red-600 text-white';
-        } else {
-          btn.className = 'persp-btn px-2 py-0.5 rounded text-[11px] font-mono-code font-bold bg-zinc-800 text-zinc-400 hover:bg-zinc-700';
-        }
-      });
-    }
-
-    // -------------------- 8. 단계별 퍼즐 렌더링 & 정답 검증 --------------------
-    function resetStageInputs() {
-      state.keypadBuffer = '';
-      state.sentenceSelected = [];
-      state.breakerStates = [false, false, false, false, false, false];
-      state.selectedSuspect = null;
-      state.selectedObject = null;
-    }
-
-    function renderStage(stageNum) {
-      const stageObj = STAGES.find(s => s.stage === stageNum);
-      if (!stageObj) return;
-
-      const container = document.getElementById('stage-container');
-      const clue = stageObj.clues[state.viewSlot] || stageObj.clues[0];
-
-      let interactiveHTML = '';
-
-      // 유형 1 & 6: 6자리 숫자 키패드
-      if (stageObj.type === 'keypad6') {
-        interactiveHTML = `
-          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
-            <div class="text-xs text-zinc-400 text-center mb-2">6자리 보안 비밀번호 입력</div>
-            <div id="keypad-display" class="font-mono-code text-2xl sm:text-3xl font-bold tracking-[0.35em] text-center py-3 rounded-xl bg-zinc-950 border border-zinc-700 text-red-400 mb-3">
-              _ _ _ _ _ _
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              ${[1,2,3,4,5,6,7,8,9,'C',0,'확인'].map(key => {
-                if (key === 'C') {
-                  return `<button type="button" data-key="C" class="keypad-btn py-3 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-sm transition">지움</button>`;
-                } else if (key === '확인') {
-                  return `<button type="button" data-key="SUBMIT" class="keypad-btn py-3 rounded-xl bg-red-600 text-white font-bold text-sm transition">해제</button>`;
-                }
-                return `<button type="button" data-key="${key}" class="keypad-btn py-3 rounded-xl bg-zinc-950 border border-zinc-800 text-white font-mono-code font-bold text-lg transition">${key}</button>`;
-              }).join('')}
-            </div>
-          </div>
-        `;
-      }
-
-      // 유형 2: 먼지 닦기 캔버스 + 6자리 입력
-      if (stageObj.type === 'scratch_keypad6') {
-        interactiveHTML = `
-          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-bold text-amber-300">🖐️ 화면의 먼지를 문질러 닦아내세요</span>
-              <span class="text-zinc-500">터치/드래그</span>
-            </div>
-            <div class="relative w-full h-28 rounded-xl overflow-hidden border border-zinc-700 bg-zinc-950 flex items-center justify-center">
-              <!-- 아래 깔린 정답 텍스트 -->
-              <div class="text-center select-none px-3">
-                <div class="text-[10px] text-red-400 tracking-widest mb-1">당직 사감 비상 사물함</div>
-                <div class="font-mono-code text-xl sm:text-2xl font-bold text-emerald-400 tracking-wider">${stageObj.hiddenCodeText}</div>
-              </div>
-              <!-- 위에 덮인 먼지 캔버스 -->
-              <canvas id="scratch-canvas" class="absolute inset-0 w-full h-full"></canvas>
-            </div>
-
-            <div class="pt-1">
-              <div class="flex gap-2">
-                <input id="scratch-code-input" type="tel" maxlength="6" placeholder="확인된 6자리 입력"
-                  class="flex-1 px-3.5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 focus:outline-none text-center font-mono-code text-lg tracking-[0.25em] text-white" />
-                <button id="btn-submit-scratch" class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition">
-                  해제
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
-      // 유형 3 & 7: 문장 완성 퍼즐
-      if (stageObj.type === 'sentence') {
-        interactiveHTML = `
-          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-zinc-400">완성된 문장 조합</span>
-              <button id="btn-reset-sentence" class="text-xs text-red-400 hover:underline">초기화</button>
-            </div>
-            <div id="sentence-preview" class="min-h-[56px] p-3 rounded-xl bg-zinc-950 border border-zinc-700 flex flex-wrap gap-1.5 items-center text-sm font-bold text-amber-200">
-              <span class="text-zinc-600 text-xs font-normal">아래 단어 조각을 순서대로 터치하세요...</span>
-            </div>
-            <div id="word-bank" class="flex flex-wrap gap-2 pt-1">
-              ${stageObj.words.map((w, idx) => `
-                <button type="button" data-word-idx="${idx}" data-word="${w}"
-                  class="word-chip px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white text-xs sm:text-sm font-bold transition">
-                  ${w}
-                </button>
-              `).join('')}
-            </div>
-            <button id="btn-submit-sentence" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition mt-2">
-              문장 봉인 해제하기
-            </button>
-          </div>
-        `;
-      }
-
-      // 유형 4: 배전반 스위치 조작
-      if (stageObj.type === 'breaker') {
-        const labels = ['SW1 메인', 'SW2 난방', 'SW3 비상등', 'SW4 자동문', 'SW5 폐쇄구', 'SW6 보조'];
-        interactiveHTML = `
-          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
-            <div class="text-xs text-zinc-400 flex justify-between">
-              <span>거제공고 구관 지하 배전반</span>
-              <span class="text-amber-400 font-mono-code">220V / 380V</span>
-            </div>
-            <div class="grid grid-cols-3 gap-2.5">
-              ${labels.map((lbl, idx) => {
-                const isOn = state.breakerStates[idx];
-                return `
-                  <button type="button" data-breaker="${idx}"
-                    class="breaker-btn p-3 rounded-xl border ${isOn ? 'bg-emerald-950/60 border-emerald-500 text-emerald-300' : 'bg-zinc-950 border-zinc-800 text-zinc-500'} flex flex-col items-center gap-1.5 transition">
-                    <span class="text-[11px] font-bold">${lbl}</span>
-                    <span class="w-10 h-5 rounded-full ${isOn ? 'bg-emerald-500' : 'bg-zinc-800'} relative transition">
-                      <span class="absolute top-0.5 ${isOn ? 'right-0.5' : 'left-0.5'} w-4 h-4 rounded-full bg-white transition-all"></span>
-                    </span>
-                    <span class="font-mono-code text-[10px] font-bold">${isOn ? 'ON' : 'OFF'}</span>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-            <button id="btn-submit-breaker" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition">
-              ⚡ 비상 전력 투입하기
-            </button>
-          </div>
-        `;
-      }
-
-      // 유형 5: 현장 단서 추리 (인물 + 증거물)
-      if (stageObj.type === 'deduction') {
-        interactiveHTML = `
-          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-4">
-            <div>
-              <div class="text-xs font-bold text-red-400 mb-2">1. 당직 사감을 가둔 용의자 지목</div>
-              <div class="grid grid-cols-2 gap-2">
-                ${stageObj.suspects.map(s => `
-                  <button type="button" data-suspect="${s}"
-                    class="suspect-btn p-2.5 rounded-xl border text-xs font-bold text-left transition ${state.selectedSuspect === s ? 'bg-red-950/70 border-red-500 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-400'}">
-                    👤 ${s}
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-            <div>
-              <div class="text-xs font-bold text-amber-400 mb-2">2. 범행에 사용된 결정적 증거물</div>
-              <div class="grid grid-cols-2 gap-2">
-                ${stageObj.objects.map(o => `
-                  <button type="button" data-object="${o}"
-                    class="object-btn p-2.5 rounded-xl border text-xs font-bold text-left transition ${state.selectedObject === o ? 'bg-amber-950/70 border-amber-500 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-400'}">
-                    🔎 ${o}
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-            <button id="btn-submit-deduction" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition">
-              ⚖️ 최종 추리 결과 제출
-            </button>
-          </div>
-        `;
-      }
-
-      container.innerHTML = `
-        <!-- 스토리 카드 -->
-        <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4">
-          <div class="text-[11px] font-bold text-red-500 mb-0.5">${stageObj.subtitle}</div>
-          <h2 class="text-lg font-bold text-white mb-2">${stageObj.title}</h2>
-          <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${stageObj.story}</p>
-        </div>
-
-        <!-- 개인별 배정 단서 카드 (협업 핵심) -->
-        <div class="bg-gradient-to-br from-red-950/40 to-zinc-900 border border-red-800/50 rounded-2xl p-4 relative">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono-code text-[11px] font-bold">
-              ${clue.role} 전용 단서
-            </span>
-            <span class="text-[11px] text-red-300">팀원에게 내용을 공유하세요</span>
-          </div>
-          <div class="text-sm font-bold text-amber-200 mb-1">${clue.title}</div>
-          <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm text-zinc-200 leading-relaxed bg-black/40 p-3 rounded-xl border border-red-900/30">${clue.body}</pre>
-        </div>
-
-        <!-- 퍼즐 인터랙션 영역 -->
-        ${interactiveHTML}
-      `;
-
-      bindStageEvents(stageObj);
-    }
-
-    function bindStageEvents(stageObj) {
-      // 키패드 이벤트
-      if (stageObj.type === 'keypad6') {
-        document.querySelectorAll('.keypad-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const key = btn.dataset.key;
-            if (key === 'C') {
-              state.keypadBuffer = '';
-            } else if (key === 'SUBMIT') {
-              if (state.keypadBuffer === stageObj.answer) {
-                handleStageClear();
-              } else {
-                showToast('❌ 비밀번호가 일치하지 않습니다!', 'error');
-                state.keypadBuffer = '';
+            if (updatedRoom.status === 'waiting') {
+              this.renderWaitingRoom();
+            } else if (updatedRoom.status === 'playing') {
+              if (prevStatus !== 'playing') {
+                this.showView('view-gameplay');
+                this.startTimer();
               }
-            } else if (state.keypadBuffer.length < 6) {
-              state.keypadBuffer += key;
+              if (prevStep !== updatedRoom.currentStep) {
+                this.resetStepInputs();
+                this.renderGameplayStep();
+              }
+              this.updateGameplayHUD();
+              this.renderChatLog();
+            } else if (updatedRoom.status === 'cleared' || updatedRoom.status === 'failed') {
+              this.stopTimer();
+              this.renderResultScreen();
+              this.showView('view-result');
             }
-            const disp = document.getElementById('keypad-display');
-            if (disp) {
-              const padded = state.keypadBuffer.padEnd(6, '_').split('').join(' ');
-              disp.textContent = padded;
-            }
+          }
+        });
+
+        this.bindGlobalEvents();
+        this.renderThemesGrid('전체');
+      },
+
+      // 장르별 스타일 테마 팔레트 반환
+      getGenreStyle(genre) {
+        if (genre === '공포') {
+          return {
+            badge: 'bg-red-950/80 border-red-700/70 text-red-400',
+            cardBorder: 'border-red-900/40 hover:border-red-500/80',
+            heroBg: 'bg-gradient-to-br from-red-950/70 via-zinc-900 to-zinc-950 border-red-800/60',
+            accentBtn: 'bg-red-600 hover:bg-red-500',
+            icon: '👻'
+          };
+        }
+        if (genre === '드라마') {
+          return {
+            badge: 'bg-amber-950/80 border-amber-700/70 text-amber-300',
+            cardBorder: 'border-amber-900/40 hover:border-amber-500/80',
+            heroBg: 'bg-gradient-to-br from-amber-950/60 via-zinc-900 to-zinc-950 border-amber-700/60',
+            accentBtn: 'bg-amber-600 hover:bg-amber-500',
+            icon: '🎬'
+          };
+        }
+        return {
+          badge: 'bg-cyan-950/80 border-cyan-700/70 text-cyan-300',
+          cardBorder: 'border-cyan-900/40 hover:border-cyan-500/80',
+          heroBg: 'bg-gradient-to-br from-cyan-950/60 via-zinc-900 to-zinc-950 border-cyan-700/60',
+          accentBtn: 'bg-cyan-600 hover:bg-cyan-500',
+          icon: '🔎'
+        };
+      },
+
+      showView(viewId) {
+        ['view-lobby-themes', 'view-entrance', 'view-gameplay', 'view-result'].forEach(id => {
+          document.getElementById(id).classList.add('hidden');
+        });
+        document.getElementById(viewId).classList.remove('hidden');
+      },
+
+      toast(msg, type = 'info') {
+        const box = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const styles = {
+          info: 'bg-zinc-900 border-zinc-700 text-zinc-100',
+          success: 'bg-emerald-950/95 border-emerald-500 text-emerald-200',
+          error: 'bg-red-950/95 border-red-500 text-red-200',
+          warning: 'bg-amber-950/95 border-amber-500 text-amber-200'
+        };
+        el.className = `px-4 py-3 rounded-xl border text-xs font-bold shadow-2xl backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      },
+
+      formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = String(Math.floor(s / 60)).padStart(2, '0');
+        const r = String(s % 60).padStart(2, '0');
+        return `${m}:${r}`;
+      },
+
+      generateCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      },
+
+      // -------------------- VIEW 1: 10가지 테마 카드 렌더링 --------------------
+      renderThemesGrid(genreFilter) {
+        this.state.currentGenre = genreFilter;
+        const grid = document.getElementById('themes-grid');
+        const list = genreFilter === '전체'
+          ? THEMES_DB
+          : THEMES_DB.filter(t => t.genre === genreFilter);
+
+        grid.innerHTML = list.map((theme, idx) => {
+          const st = this.getGenreStyle(theme.genre);
+          const stars = '★'.repeat(theme.difficulty) + '☆'.repeat(5 - theme.difficulty);
+          return `
+            <article data-theme-id="${theme.id}"
+              class="theme-card cursor-pointer bg-zinc-900/90 border ${st.cardBorder} rounded-2xl p-4 transition-all active:scale-[0.99] shadow-lg">
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.badge}">
+                    ${st.icon} ${theme.genre}
+                  </span>
+                  <span class="text-[11px] font-mono-code text-zinc-400">
+                    ${theme.steps.length}단계 · ${theme.timeLimitMin}분
+                  </span>
+                </div>
+                <span class="text-xs text-amber-400 tracking-tighter">${stars}</span>
+              </div>
+              <h3 class="text-base sm:text-lg font-extrabold text-white mb-1 flex items-center justify-between">
+                <span>${theme.title}</span>
+                <span class="text-xs text-zinc-500 font-normal">입장하기 →</span>
+              </h3>
+              <p class="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                ${theme.synopsis}
+              </p>
+            </article>
+          `;
+        }).join('');
+
+        document.querySelectorAll('.theme-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const themeId = card.dataset.themeId;
+            this.openThemeEntrance(themeId);
           });
         });
-      }
+      },
 
-      // 먼지 닦기 캔버스 초기화
-      if (stageObj.type === 'scratch_keypad6') {
-        initScratchCanvas();
-        document.getElementById('btn-submit-scratch').addEventListener('click', () => {
-          const val = document.getElementById('scratch-code-input').value.trim();
-          if (val === stageObj.answer) {
-            handleStageClear();
-          } else {
-            showToast('❌ 사물함 번호 6자리가 틀렸습니다.', 'error');
-          }
-        });
-      }
+      // -------------------- VIEW 2: 방탈출 게임 입구 & 참가자 등록 --------------------
+      openThemeEntrance(themeId) {
+        const theme = THEMES_DB.find(t => t.id === themeId);
+        if (!theme) return;
+        this.state.selectedTheme = theme;
+        const st = this.getGenreStyle(theme.genre);
 
-      // 문장 완성 이벤트
-      if (stageObj.type === 'sentence') {
-        const updateSentencePreview = () => {
-          const preview = document.getElementById('sentence-preview');
-          if (state.sentenceSelected.length === 0) {
-            preview.innerHTML = `<span class="text-zinc-600 text-xs font-normal">아래 단어 조각을 순서대로 터치하세요...</span>`;
-          } else {
-            preview.innerHTML = state.sentenceSelected.map(item =>
-              `<span class="px-2.5 py-1 rounded-lg bg-red-950 border border-red-700 text-white text-xs">${item.word}</span>`
-            ).join('');
-          }
+        const badge = document.getElementById('entrance-genre-badge');
+        badge.className = `px-3 py-1 rounded-full text-xs font-bold border ${st.badge}`;
+        badge.textContent = `${st.icon} ${theme.genre} 테마`;
+
+        const hero = document.getElementById('entrance-hero-card');
+        hero.className = `rounded-2xl p-5 border mb-4 relative overflow-hidden ${st.heroBg}`;
+
+        document.getElementById('entrance-meta-steps').textContent = `총 ${theme.steps.length}단계`;
+        document.getElementById('entrance-meta-diff').textContent = '★'.repeat(theme.difficulty) + '☆'.repeat(5 - theme.difficulty);
+        document.getElementById('entrance-title').textContent = theme.title;
+        document.getElementById('entrance-prologue').textContent = theme.prologue;
+
+        // 등록 패널 초기화
+        document.getElementById('registration-panel').classList.remove('hidden');
+        document.getElementById('waiting-room-panel').classList.add('hidden');
+        this.showView('view-entrance');
+      },
+
+      createTeamRoom() {
+        const nick = document.getElementById('reg-nickname').value.trim() || `대원_${Math.floor(100 + Math.random() * 900)}`;
+        this.state.nickname = nick;
+        this.state.mySlot = 0;
+        this.state.viewSlot = 0;
+
+        const code = this.generateCode();
+        const theme = this.state.selectedTheme;
+        const room = {
+          code,
+          themeId: theme.id,
+          themeTitle: theme.title,
+          mode: 'team',
+          status: 'waiting',
+          currentStep: 0,
+          startedAt: null,
+          penaltySeconds: 0,
+          hintsUsed: 0,
+          clearSeconds: 0,
+          players: [{ name: nick, slot: 0 }],
+          messages: [{ sender: 'SYSTEM', text: `${nick}님이 팀 방을 개설했습니다.` }]
         };
 
-        document.querySelectorAll('.word-chip').forEach(chip => {
-          chip.addEventListener('click', () => {
-            const idx = chip.dataset.wordIdx;
-            const word = chip.dataset.word;
-            if (state.sentenceSelected.some(x => x.idx === idx)) return;
-            state.sentenceSelected.push({ idx, word });
-            chip.classList.add('opacity-30', 'pointer-events-none');
-            updateSentencePreview();
-          });
-        });
+        this.state.room = room;
+        SyncService.saveRoom(room);
+        this.renderWaitingRoom();
+        this.toast(`팀 초대 코드 [${code}]가 발급되었습니다!`, 'success');
+      },
 
-        document.getElementById('btn-reset-sentence').addEventListener('click', () => {
-          state.sentenceSelected = [];
-          document.querySelectorAll('.word-chip').forEach(c => c.classList.remove('opacity-30', 'pointer-events-none'));
-          updateSentencePreview();
-        });
-
-        document.getElementById('btn-submit-sentence').addEventListener('click', () => {
-          const built = state.sentenceSelected.map(x => x.word).join(' ');
-          if (built === stageObj.answerSentence) {
-            handleStageClear();
-          } else {
-            showToast('❌ 문장 어순이 올바르지 않습니다. 단서를 다시 확인하세요!', 'error');
-          }
-        });
-      }
-
-      // 배전반 이벤트
-      if (stageObj.type === 'breaker') {
-        document.querySelectorAll('.breaker-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const idx = Number(btn.dataset.breaker);
-            state.breakerStates[idx] = !state.breakerStates[idx];
-            renderStage(stageObj.stage);
-          });
-        });
-
-        document.getElementById('btn-submit-breaker').addEventListener('click', () => {
-          const isMatch = state.breakerStates.every((val, i) => val === stageObj.answerBreakers[i]);
-          if (isMatch) {
-            handleStageClear();
-          } else {
-            showToast('⚡ 회로 과부하! 차단기 ON/OFF 조합이 잘못되었습니다.', 'error');
-          }
-        });
-      }
-
-      // 추리 이벤트
-      if (stageObj.type === 'deduction') {
-        document.querySelectorAll('.suspect-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.selectedSuspect = btn.dataset.suspect;
-            renderStage(stageObj.stage);
-          });
-        });
-        document.querySelectorAll('.object-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.selectedObject = btn.dataset.object;
-            renderStage(stageObj.stage);
-          });
-        });
-        document.getElementById('btn-submit-deduction').addEventListener('click', () => {
-          if (!state.selectedSuspect || !state.selectedObject) {
-            showToast('용의자와 증거물을 모두 선택해주세요.', 'warning');
-            return;
-          }
-          if (state.selectedSuspect === stageObj.answerSuspect && state.selectedObject === stageObj.answerObject) {
-            handleStageClear();
-          } else {
-            showToast('❌ 추리가 빗나갔습니다. 5명의 현장 단서를 다시 조합하세요!', 'error');
-          }
-        });
-      }
-    }
-
-    function initScratchCanvas() {
-      const canvas = document.getElementById('scratch-canvas');
-      if (!canvas) return;
-      const rect = canvas.parentElement.getBoundingClientRect();
-      canvas.width = rect.width || 360;
-      canvas.height = rect.height || 112;
-      const ctx = canvas.getContext('2d');
-
-      // 먼지 레이어 채우기
-      ctx.fillStyle = '#3f3f46';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // 노이즈 점 찍기
-      for (let i = 0; i < 400; i++) {
-        ctx.fillStyle = i % 2 === 0 ? '#52525b' : '#27272a';
-        ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 3, 3);
-      }
-      ctx.fillStyle = '#a1a1aa';
-      ctx.font = 'bold 13px "Noto Sans KR"';
-      ctx.textAlign = 'center';
-      ctx.fillText('여기를 문질러 두꺼운 먼지를 닦아내세요', canvas.width / 2, canvas.height / 2 + 5);
-
-      let isDrawing = false;
-      const scratch = (x, y) => {
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.beginPath();
-        ctx.arc(x, y, 22, 0, Math.PI * 2);
-        ctx.fill();
-      };
-
-      const getPos = (e) => {
-        const r = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        return { x: clientX - r.left, y: clientY - r.top };
-      };
-
-      canvas.addEventListener('mousedown', (e) => { isDrawing = true; const p = getPos(e); scratch(p.x, p.y); });
-      canvas.addEventListener('mousemove', (e) => { if (!isDrawing) return; const p = getPos(e); scratch(p.x, p.y); });
-      window.addEventListener('mouseup', () => { isDrawing = false; });
-
-      canvas.addEventListener('touchstart', (e) => { isDrawing = true; const p = getPos(e); scratch(p.x, p.y); }, { passive: true });
-      canvas.addEventListener('touchmove', (e) => { if (!isDrawing) return; const p = getPos(e); scratch(p.x, p.y); }, { passive: true });
-      canvas.addEventListener('touchend', () => { isDrawing = false; });
-    }
-
-    async function handleStageClear() {
-      const current = state.roomData.currentStage;
-      if (current < 7) {
-        showToast(`🔓 ${current}단계 봉인 해제! 다음 구역으로 이동합니다.`, 'success');
-        const nextMessages = [
-          ...(state.roomData.messages || []),
-          { sender: 'SYSTEM', text: `🎉 ${current}단계가 해제되었습니다!`, ts: Date.now() }
-        ];
-        await updateRoomState({
-          currentStage: current + 1,
-          messages: nextMessages
-        });
-      } else {
-        // 7단계 최종 탈출 성공!
-        const rem = getRemainingSeconds();
-        const clearSeconds = Math.max(1, TOTAL_SECONDS - rem);
-        await saveLeaderboardRecord(clearSeconds);
-        await updateRoomState({
-          status: 'cleared',
-          clearSeconds
-        });
-      }
-    }
-
-    // -------------------- 9. 채팅 및 퀵 시그널 --------------------
-    function renderChatMessages() {
-      const feed = document.getElementById('chat-feed');
-      const msgs = state.roomData?.messages || [];
-      if (msgs.length === 0) return;
-
-      feed.innerHTML = msgs.slice(-15).map(m => {
-        if (m.sender === 'SYSTEM') {
-          return `<div class="text-emerald-400 font-medium">${m.text}</div>`;
+      joinExistingTeamRoom(rawCode) {
+        const code = (rawCode || '').trim().toUpperCase();
+        if (code.length !== 6) {
+          this.toast('6자리 초대 코드를 정확히 입력해주세요.', 'error');
+          return;
         }
-        return `<div><span class="text-red-400 font-bold">[${m.sender}]</span> <span class="text-zinc-200">${m.text}</span></div>`;
-      }).join('');
-      feed.scrollTop = feed.scrollHeight;
-    }
-
-    async function sendTeamMessage(text) {
-      if (!text.trim() || !state.roomData) return;
-      const newMsg = { sender: state.nickname, text: text.trim(), ts: Date.now() };
-      const updated = [...(state.roomData.messages || []), newMsg].slice(-30);
-      await updateRoomState({ messages: updated });
-    }
-
-    // -------------------- 10. 힌트 시스템 (30초 차감) --------------------
-    function openHintModal() {
-      const stageObj = STAGES.find(s => s.stage === state.roomData?.currentStage);
-      if (!stageObj) return;
-      const box = document.getElementById('hint-content-box');
-      const confirmBtn = document.getElementById('hint-confirm-btn');
-      box.classList.add('hidden');
-      box.textContent = stageObj.hint;
-      confirmBtn.classList.remove('hidden');
-      document.getElementById('hint-modal').classList.remove('hidden');
-    }
-
-    async function confirmUseHint() {
-      const box = document.getElementById('hint-content-box');
-      const confirmBtn = document.getElementById('hint-confirm-btn');
-      box.classList.remove('hidden');
-      confirmBtn.classList.add('hidden');
-
-      if (state.roomData) {
-        await updateRoomState({
-          penaltySeconds: (state.roomData.penaltySeconds || 0) + 30,
-          hintsUsed: (state.roomData.hintsUsed || 0) + 1
-        });
-        updateTimerUI();
-        showToast('⏳ 힌트 열람으로 제한 시간 30초가 차감되었습니다.', 'warning');
-      }
-    }
-
-    // -------------------- 11. 리더보드 저장 및 조회 --------------------
-    async function saveLeaderboardRecord(clearSeconds) {
-      const data = state.roomData;
-      if (!data) return;
-      const teamName = data.mode === 'team'
-        ? `${data.players[0]?.name || state.nickname} 외 ${Math.max(0, data.players.length - 1)}명`
-        : state.nickname;
-
-      const record = {
-        teamName,
-        mode: data.mode,
-        clearSeconds,
-        hintsUsed: data.hintsUsed || 0,
-        createdAt: Date.now()
-      };
-
-      state.leaderboardCache.push(record);
-
-      if (isFirebaseReady && db) {
-        try {
-          const lbRef = collection(db, 'artifacts', appId, 'public', 'data', 'escape_leaderboard');
-          await addDoc(lbRef, record);
-        } catch (e) {
-          console.error("리더보드 저장 실패:", e);
+        const room = SyncService.getRoom(code);
+        if (!room) {
+          this.toast('해당 코드의 활성 방을 찾을 수 없습니다. (새 방 만들기로 생성 가능)', 'error');
+          return;
         }
-      }
-    }
+        if (room.players.length >= 5) {
+          this.toast('최대 인원(5명)이 가득 찼습니다.', 'error');
+          return;
+        }
 
-    function loadLeaderboard(filter = 'all') {
-      const defaultRecords = [
-        { teamName: '전기과_스피드러너 외 3명', mode: 'team', clearSeconds: 642, hintsUsed: 0 },
-        { teamName: '용접명장_김민수', mode: 'solo', clearSeconds: 785, hintsUsed: 1 },
-        { teamName: '기계과_야간반 외 4명', mode: 'team', clearSeconds: 890, hintsUsed: 1 },
-        { teamName: '조선설계_이서연', mode: 'solo', clearSeconds: 954, hintsUsed: 2 }
-      ];
+        const nick = document.getElementById('reg-nickname').value.trim() || `대원_${Math.floor(100 + Math.random() * 900)}`;
+        const assignedSlot = room.players.length;
+        this.state.nickname = nick;
+        this.state.mySlot = assignedSlot;
+        this.state.viewSlot = assignedSlot;
+        this.state.selectedTheme = THEMES_DB.find(t => t.id === room.themeId) || THEMES_DB[0];
 
-      if (isFirebaseReady && db) {
-        const lbRef = collection(db, 'artifacts', appId, 'public', 'data', 'escape_leaderboard');
-        onSnapshot(lbRef, (snap) => {
-          const fetched = [];
-          snap.forEach(d => fetched.push(d.data()));
-          const combined = fetched.length > 0 ? fetched : defaultRecords;
-          renderLeaderboardList(combined, filter);
-        }, () => {
-          renderLeaderboardList([...defaultRecords, ...state.leaderboardCache], filter);
-        });
-      } else {
-        renderLeaderboardList([...defaultRecords, ...state.leaderboardCache], filter);
-      }
-    }
+        room.players.push({ name: nick, slot: assignedSlot });
+        room.messages.push({ sender: 'SYSTEM', text: `${nick}님이 P${assignedSlot + 1} 대원으로 입장했습니다.` });
 
-    function renderLeaderboardList(records, filter) {
-      const listEl = document.getElementById('leaderboard-list');
-      if (!listEl) return;
+        this.state.room = room;
+        SyncService.saveRoom(room);
 
-      const filtered = records
-        .filter(r => filter === 'all' ? true : r.mode === filter)
-        .sort((a, b) => a.clearSeconds - b.clearSeconds)
-        .slice(0, 10);
+        if (room.status === 'playing') {
+          this.resetStepInputs();
+          this.showView('view-gameplay');
+          this.renderGameplayStep();
+          this.updateGameplayHUD();
+          this.startTimer();
+        } else {
+          this.openThemeEntrance(room.themeId);
+          this.renderWaitingRoom();
+        }
+        this.toast(`팀 [${code}]에 P${assignedSlot + 1} 역할로 합류했습니다!`, 'success');
+      },
 
-      listEl.innerHTML = filtered.map((r, idx) => {
-        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}위`;
-        const badge = r.mode === 'team'
-          ? '<span class="px-1.5 py-0.5 rounded bg-red-950 text-red-400 text-[10px]">팀전</span>'
-          : '<span class="px-1.5 py-0.5 rounded bg-blue-950 text-blue-400 text-[10px]">개인</span>';
-        return `
-          <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/80 text-xs">
-            <div class="flex items-center gap-2 truncate pr-2">
-              <span class="font-bold text-amber-400 w-7 shrink-0">${medal}</span>
-              ${badge}
-              <span class="text-zinc-200 font-medium truncate">${r.teamName}</span>
+      renderWaitingRoom() {
+        const room = this.state.room;
+        if (!room) return;
+        document.getElementById('registration-panel').classList.add('hidden');
+        document.getElementById('waiting-room-panel').classList.remove('hidden');
+
+        document.getElementById('wait-room-code').textContent = room.code;
+        document.getElementById('wait-player-count').textContent = room.players.length;
+
+        const listEl = document.getElementById('wait-players-list');
+        const roleLabels = ['P1 핵심 단서', 'P2 보조 수치', 'P3 현장 기록', 'P4 회로/문장', 'P5 검증 단서'];
+
+        listEl.innerHTML = Array.from({ length: 5 }, (_, i) => {
+          const p = room.players[i];
+          if (p) {
+            return `
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-emerald-800/50">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-7 h-7 rounded-lg bg-red-600 text-white font-mono-code text-xs font-bold flex items-center justify-center">P${i + 1}</span>
+                  <div>
+                    <div class="text-xs font-bold text-white">${p.name} ${i === 0 ? '<span class="text-[10px] text-amber-400">(방장)</span>' : ''}</div>
+                    <div class="text-[10px] text-zinc-400">${roleLabels[i]}</div>
+                  </div>
+                </div>
+                <span class="text-[11px] text-emerald-400 font-bold">대기 완료</span>
+              </div>
+            `;
+          }
+          return `
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950/40 border border-dashed border-zinc-800 opacity-60">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-500 font-mono-code text-xs font-bold flex items-center justify-center">P${i + 1}</span>
+                <span class="text-xs text-zinc-500">팀원 입장 대기 중... (${roleLabels[i]})</span>
+              </div>
+              <span class="text-[10px] text-zinc-600">빈 슬롯</span>
             </div>
-            <div class="font-mono-code font-bold text-emerald-400 shrink-0">
-              ${formatTime(r.clearSeconds)}
+          `;
+        }).join('');
+      },
+
+      addBotPlayerToRoom() {
+        const room = this.state.room;
+        if (!room || room.players.length >= 5) {
+          this.toast('이미 5명이 모두 채워졌습니다.', 'warning');
+          return;
+        }
+        const botNames = ['전기과_이민수', '용접과_박서준', '기계과_최지훈', '스마트_정하은'];
+        const nextSlot = room.players.length;
+        const botName = botNames[(nextSlot - 1) % botNames.length];
+        room.players.push({ name: botName, slot: nextSlot });
+        room.messages.push({ sender: 'SYSTEM', text: `${botName} 대원이 합류했습니다.` });
+        SyncService.saveRoom(room);
+        this.renderWaitingRoom();
+      },
+
+      startSoloDirect() {
+        const nick = document.getElementById('reg-nickname').value.trim() || `도전자_${Math.floor(100 + Math.random() * 900)}`;
+        this.state.nickname = nick;
+        this.state.mySlot = 0;
+        this.state.viewSlot = 0;
+
+        const theme = this.state.selectedTheme;
+        const room = {
+          code: 'SOLO-' + Math.floor(10 + Math.random() * 89),
+          themeId: theme.id,
+          themeTitle: theme.title,
+          mode: 'solo',
+          status: 'playing',
+          currentStep: 0,
+          startedAt: Date.now(),
+          penaltySeconds: 0,
+          hintsUsed: 0,
+          clearSeconds: 0,
+          players: [{ name: nick, slot: 0 }],
+          messages: [{ sender: 'SYSTEM', text: `${nick}님의 개인 기록 측정이 시작되었습니다!` }]
+        };
+        this.state.room = room;
+        this.launchGameplay();
+      },
+
+      launchGameplay() {
+        const room = this.state.room;
+        if (!room) return;
+        room.status = 'playing';
+        room.currentStep = 0;
+        room.startedAt = Date.now();
+        SyncService.saveRoom(room);
+
+        this.resetStepInputs();
+        this.showView('view-gameplay');
+        this.renderGameplayStep();
+        this.updateGameplayHUD();
+        this.renderChatLog();
+        this.startTimer();
+      },
+
+      // -------------------- VIEW 3: 인게임 타이머 & 퍼즐 엔진 --------------------
+      getRemainingSeconds() {
+        const room = this.state.room;
+        const theme = this.state.selectedTheme;
+        if (!room || !room.startedAt || !theme) return 1200;
+        const total = theme.timeLimitMin * 60;
+        const elapsed = Math.floor((Date.now() - room.startedAt) / 1000);
+        return total - elapsed - (room.penaltySeconds || 0);
+      },
+
+      startTimer() {
+        this.stopTimer();
+        const tick = () => {
+          const rem = this.getRemainingSeconds();
+          const el = document.getElementById('hud-timer-text');
+          const pill = document.getElementById('hud-timer-pill');
+          if (el) el.textContent = this.formatTime(rem);
+
+          if (rem <= 180) {
+            el?.classList.add('text-red-500');
+            pill?.classList.add('border-red-600');
+          } else {
+            el?.classList.remove('text-red-500');
+            pill?.classList.remove('border-red-600');
+          }
+
+          if (rem <= 0 && this.state.room?.status === 'playing') {
+            this.stopTimer();
+            this.finishGame(false);
+          }
+        };
+        tick();
+        this.state.timerId = setInterval(tick, 1000);
+      },
+
+      stopTimer() {
+        if (this.state.timerId) {
+          clearInterval(this.state.timerId);
+          this.state.timerId = null;
+        }
+      },
+
+      updateGameplayHUD() {
+        const room = this.state.room;
+        const theme = this.state.selectedTheme;
+        if (!room || !theme) return;
+
+        const totalSteps = theme.steps.length;
+        const curIdx = room.currentStep;
+
+        document.getElementById('hud-stage-badge').textContent = `${curIdx + 1}/${totalSteps} 단계`;
+        document.getElementById('hud-code-label').textContent = room.code;
+
+        // 진행 바 동적 생성
+        const barsEl = document.getElementById('hud-progress-bars');
+        barsEl.style.gridTemplateColumns = `repeat(${totalSteps}, minmax(0, 1fr))`;
+        barsEl.innerHTML = Array.from({ length: totalSteps }, (_, i) => {
+          let cls = 'bg-zinc-800';
+          if (i < curIdx) cls = 'bg-emerald-500';
+          else if (i === curIdx) cls = 'bg-red-600';
+          return `<div class="h-1.5 rounded-full ${cls} transition-all"></div>`;
+        }).join('');
+
+        // 시점 전환 버튼 상태
+        document.querySelectorAll('.slot-switch-btn').forEach(btn => {
+          const s = Number(btn.dataset.slot);
+          btn.className = s === this.state.viewSlot
+            ? 'slot-switch-btn px-2 py-0.5 rounded font-mono-code font-bold bg-red-600 text-white'
+            : 'slot-switch-btn px-2 py-0.5 rounded font-mono-code font-bold bg-zinc-800 text-zinc-400 hover:bg-zinc-700';
+        });
+      },
+
+      resetStepInputs() {
+        this.state.keypadInput = '';
+        this.state.selectedWords = [];
+        this.state.breakers = [false, false, false, false, false, false];
+        this.state.pickedSuspect = null;
+        this.state.pickedObject = null;
+      },
+
+      renderGameplayStep() {
+        const room = this.state.room;
+        const theme = this.state.selectedTheme;
+        if (!room || !theme) return;
+
+        const step = theme.steps[room.currentStep];
+        if (!step) return;
+
+        const clueText = step.clues[this.state.viewSlot] || step.clues[0];
+        const area = document.getElementById('gameplay-stage-area');
+
+        let puzzleHTML = '';
+
+        // 1) 6자리 숫자 키패드
+        if (step.type === 'keypad6') {
+          const masked = this.state.keypadInput.padEnd(6, '_').split('').join(' ');
+          puzzleHTML = `
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+              <div class="text-xs text-zinc-400 text-center mb-2">6자리 비밀번호 입력</div>
+              <div id="gp-keypad-display" class="font-mono-code text-2xl sm:text-3xl font-bold tracking-[0.35em] text-center py-3 rounded-xl bg-zinc-950 border border-zinc-700 text-red-400 mb-3">
+                ${masked}
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[1,2,3,4,5,6,7,8,9,'C',0,'OK'].map(k => {
+                  if (k === 'C') return `<button type="button" data-k="C" class="keypad-btn py-3 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-sm">지움</button>`;
+                  if (k === 'OK') return `<button type="button" data-k="OK" class="keypad-btn py-3 rounded-xl bg-red-600 text-white font-bold text-sm">해제</button>`;
+                  return `<button type="button" data-k="${k}" class="keypad-btn py-3 rounded-xl bg-zinc-950 border border-zinc-800 text-white font-mono-code font-bold text-lg">${k}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        // 2) 먼지/얼룩 닦기 캔버스 + 6자리 입력
+        if (step.type === 'scratch') {
+          puzzleHTML = `
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-amber-300">🖐️ 화면을 문질러 얼룩을 닦아내세요</span>
+                <span class="text-zinc-500">드래그/터치</span>
+              </div>
+              <div class="relative w-full h-28 rounded-xl overflow-hidden border border-zinc-700 bg-zinc-950 flex items-center justify-center">
+                <div class="font-mono-code text-xl sm:text-2xl font-bold text-emerald-400 tracking-wider select-none">
+                  ${step.hiddenText}
+                </div>
+                <canvas id="scratch-canvas" class="absolute inset-0 w-full h-full"></canvas>
+              </div>
+              <div class="flex gap-2">
+                <input id="gp-scratch-input" type="tel" maxlength="6" placeholder="확인된 6자리 숫자"
+                  class="flex-1 px-3.5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 focus:outline-none text-center font-mono-code text-lg tracking-[0.25em] text-white" />
+                <button id="btn-gp-scratch-submit" class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm">해제</button>
+              </div>
+            </div>
+          `;
+        }
+
+        // 3) 문장 완성 퍼즐
+        if (step.type === 'sentence') {
+          puzzleHTML = `
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-zinc-400">문장 조립 영역</span>
+                <button id="btn-gp-sentence-reset" class="text-xs text-red-400 hover:underline">초기화</button>
+              </div>
+              <div id="gp-sentence-box" class="min-h-[54px] p-3 rounded-xl bg-zinc-950 border border-zinc-700 flex flex-wrap gap-1.5 items-center text-xs sm:text-sm font-bold text-amber-200">
+                <span class="text-zinc-600 text-xs font-normal">아래 단어 조각을 순서대로 터치하세요...</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${step.words.map((w, idx) => `
+                  <button type="button" data-w-idx="${idx}" data-word="${w}"
+                    class="gp-word-chip px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white text-xs sm:text-sm font-bold transition">
+                    ${w}
+                  </button>
+                `).join('')}
+              </div>
+              <button id="btn-gp-sentence-submit" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm">
+                문장 정답 제출
+              </button>
+            </div>
+          `;
+        }
+
+        // 4) 스위치/차단기 토글 퍼즐
+        if (step.type === 'breaker') {
+          puzzleHTML = `
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div class="text-xs text-zinc-400">제어 패널 스위치 조작 (ON / OFF)</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${step.breakerLabels.map((lbl, idx) => {
+                  const isOn = this.state.breakers[idx];
+                  return `
+                    <button type="button" data-b-idx="${idx}"
+                      class="gp-breaker-btn p-3 rounded-xl border ${isOn ? 'bg-emerald-950/60 border-emerald-500 text-emerald-300' : 'bg-zinc-950 border-zinc-800 text-zinc-500'} flex flex-col items-center gap-1.5 transition">
+                      <span class="text-[11px] font-bold text-center">${lbl}</span>
+                      <span class="w-10 h-5 rounded-full ${isOn ? 'bg-emerald-500' : 'bg-zinc-800'} relative transition">
+                        <span class="absolute top-0.5 ${isOn ? 'right-0.5' : 'left-0.5'} w-4 h-4 rounded-full bg-white transition-all"></span>
+                      </span>
+                      <span class="font-mono-code text-[10px] font-bold">${isOn ? 'ON' : 'OFF'}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              <button id="btn-gp-breaker-submit" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm">
+                설정 적용하기
+              </button>
+            </div>
+          `;
+        }
+
+        // 5) 단서 조합 추리 (인물 + 사물 선택)
+        if (step.type === 'deduction') {
+          puzzleHTML = `
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-4">
+              <div>
+                <div class="text-xs font-bold text-red-400 mb-2">1. 핵심 인물(용의자) 지목</div>
+                <div class="grid grid-cols-2 gap-2">
+                  ${step.suspects.map(s => `
+                    <button type="button" data-suspect="${s}"
+                      class="gp-suspect-btn p-2.5 rounded-xl border text-xs font-bold text-left transition ${this.state.pickedSuspect === s ? 'bg-red-950/70 border-red-500 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-400'}">
+                      👤 ${s}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-amber-400 mb-2">2. 결정적 증거물/장소 지목</div>
+                <div class="grid grid-cols-2 gap-2">
+                  ${step.objects.map(o => `
+                    <button type="button" data-object="${o}"
+                      class="gp-object-btn p-2.5 rounded-xl border text-xs font-bold text-left transition ${this.state.pickedObject === o ? 'bg-amber-950/70 border-amber-500 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-400'}">
+                      🔎 ${o}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <button id="btn-gp-deduction-submit" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm">
+                ⚖️ 최종 추리 결과 제출
+              </button>
+            </div>
+          `;
+        }
+
+        area.innerHTML = `
+          <!-- 문제 상황 스토리 -->
+          <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4">
+            <h2 class="text-base sm:text-lg font-extrabold text-white mb-1.5">${step.title}</h2>
+            <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${step.story}</p>
+          </div>
+
+          <!-- 팀원별 분배 단서 카드 -->
+          <div class="bg-gradient-to-br from-red-950/35 to-zinc-900 border border-red-800/50 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono-code text-[11px] font-bold">
+                P${this.state.viewSlot + 1} 전용 단서
+              </span>
+              <span class="text-[11px] text-zinc-400">상단 P1~P5 버튼으로 시점 전환 가능</span>
+            </div>
+            <div class="text-xs sm:text-sm text-amber-200 font-medium leading-relaxed bg-black/40 p-3 rounded-xl border border-white/5">
+              ${clueText}
             </div>
           </div>
+
+          <!-- 퍼즐 입력 인터페이스 -->
+          ${puzzleHTML}
         `;
-      }).join('');
-    }
 
-    function renderEndingScreen() {
-      const data = state.roomData;
-      if (!data) return;
-      const isCleared = data.status === 'cleared';
-      const sec = data.clearSeconds || TOTAL_SECONDS;
+        this.bindStepEvents(step);
+      },
 
-      const badge = document.getElementById('ending-badge');
-      const title = document.getElementById('ending-title');
-      const sub = document.getElementById('ending-subtitle');
+      bindStepEvents(step) {
+        if (step.type === 'keypad6') {
+          document.querySelectorAll('.keypad-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const k = btn.dataset.k;
+              if (k === 'C') {
+                this.state.keypadInput = '';
+              } else if (k === 'OK') {
+                if (this.state.keypadInput === step.answer) {
+                  this.advanceStep();
+                } else {
+                  this.toast('❌ 비밀번호가 일치하지 않습니다!', 'error');
+                  this.state.keypadInput = '';
+                }
+              } else if (this.state.keypadInput.length < 6) {
+                this.state.keypadInput += k;
+              }
+              const disp = document.getElementById('gp-keypad-display');
+              if (disp) disp.textContent = this.state.keypadInput.padEnd(6, '_').split('').join(' ');
+            });
+          });
+        }
 
-      if (isCleared) {
-        badge.className = 'inline-block px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-700 text-emerald-400 text-xs font-bold mb-2';
-        badge.textContent = 'ESCAPE SUCCESS';
-        title.textContent = '기숙사 탈출 성공!';
-        title.className = 'font-horror text-4xl text-emerald-400 mb-2';
-        sub.textContent = '팀원들의 단서를 완벽히 조합해 구관 4층의 모든 봉인을 풀고 탈출했습니다.';
-      } else {
-        badge.className = 'inline-block px-3 py-1 rounded-full bg-red-950/70 border border-red-700 text-red-400 text-xs font-bold mb-2';
-        badge.textContent = 'TIME OVER';
-        title.textContent = '탈출 실패...';
-        title.className = 'font-horror text-4xl text-red-500 mb-2';
-        sub.textContent = '제한 시간 20분이 모두 경과하여 기숙사 철문이 영구 봉쇄되었습니다.';
-      }
+        if (step.type === 'scratch') {
+          this.initScratchCanvas();
+          document.getElementById('btn-gp-scratch-submit').addEventListener('click', () => {
+            const val = document.getElementById('gp-scratch-input').value.trim();
+            if (val === step.answer) this.advanceStep();
+            else this.toast('❌ 입력한 6자리 숫자가 틀렸습니다.', 'error');
+          });
+        }
 
-      document.getElementById('ending-clear-time').textContent = formatTime(sec);
-      document.getElementById('ending-hints').textContent = `${data.hintsUsed || 0}회`;
-
-      let grade = 'F';
-      if (isCleared) {
-        if (sec <= 600) grade = 'S+ (전설)';
-        else if (sec <= 900) grade = 'S (우수)';
-        else if (sec <= 1100) grade = 'A (합격)';
-        else grade = 'B (생존)';
-      }
-      document.getElementById('ending-grade').textContent = grade;
-      loadLeaderboard('all');
-    }
-
-    // -------------------- 12. DOM 이벤트 바인딩 --------------------
-    window.addEventListener('DOMContentLoaded', () => {
-      initFirebase();
-
-      // 모드 선택 버튼
-      document.querySelectorAll('.mode-select-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.mode = btn.dataset.mode;
-          document.querySelectorAll('.mode-select-btn').forEach(b => {
-            if (b.dataset.mode === state.mode) {
-              b.className = 'mode-select-btn py-2.5 px-3 rounded-xl border border-red-500 bg-red-950/40 text-white text-xs font-bold flex flex-col items-center gap-0.5 transition';
+        if (step.type === 'sentence') {
+          const refreshBox = () => {
+            const box = document.getElementById('gp-sentence-box');
+            if (this.state.selectedWords.length === 0) {
+              box.innerHTML = `<span class="text-zinc-600 text-xs font-normal">아래 단어 조각을 순서대로 터치하세요...</span>`;
             } else {
-              b.className = 'mode-select-btn py-2.5 px-3 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 text-xs font-bold flex flex-col items-center gap-0.5 transition';
+              box.innerHTML = this.state.selectedWords.map(item =>
+                `<span class="px-2.5 py-1 rounded-lg bg-red-950 border border-red-700 text-white text-xs">${item.word}</span>`
+              ).join('');
+            }
+          };
+
+          document.querySelectorAll('.gp-word-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+              const idx = chip.dataset.wIdx;
+              const word = chip.dataset.word;
+              if (this.state.selectedWords.some(x => x.idx === idx)) return;
+              this.state.selectedWords.push({ idx, word });
+              chip.classList.add('opacity-30', 'pointer-events-none');
+              refreshBox();
+            });
+          });
+
+          document.getElementById('btn-gp-sentence-reset').addEventListener('click', () => {
+            this.state.selectedWords = [];
+            document.querySelectorAll('.gp-word-chip').forEach(c => c.classList.remove('opacity-30', 'pointer-events-none'));
+            refreshBox();
+          });
+
+          document.getElementById('btn-gp-sentence-submit').addEventListener('click', () => {
+            const sentence = this.state.selectedWords.map(x => x.word).join(' ');
+            if (sentence === step.answerSentence) this.advanceStep();
+            else this.toast('❌ 문장 어순이 올바르지 않습니다. 단서를 확인하세요!', 'error');
+          });
+        }
+
+        if (step.type === 'breaker') {
+          document.querySelectorAll('.gp-breaker-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const idx = Number(btn.dataset.bIdx);
+              this.state.breakers[idx] = !this.state.breakers[idx];
+              this.renderGameplayStep();
+            });
+          });
+
+          document.getElementById('btn-gp-breaker-submit').addEventListener('click', () => {
+            const ok = this.state.breakers.every((v, i) => v === step.answerBreakers[i]);
+            if (ok) this.advanceStep();
+            else this.toast('⚡ 스위치 조합이 올바르지 않습니다!', 'error');
+          });
+        }
+
+        if (step.type === 'deduction') {
+          document.querySelectorAll('.gp-suspect-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              this.state.pickedSuspect = btn.dataset.suspect;
+              this.renderGameplayStep();
+            });
+          });
+          document.querySelectorAll('.gp-object-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              this.state.pickedObject = btn.dataset.object;
+              this.renderGameplayStep();
+            });
+          });
+          document.getElementById('btn-gp-deduction-submit').addEventListener('click', () => {
+            if (!this.state.pickedSuspect || !this.state.pickedObject) {
+              this.toast('인물과 증거물을 모두 선택해주세요.', 'warning');
+              return;
+            }
+            if (this.state.pickedSuspect === step.answerSuspect && this.state.pickedObject === step.answerObject) {
+              this.advanceStep();
+            } else {
+              this.toast('❌ 추리가 틀렸습니다. P1~P5 단서를 다시 종합하세요!', 'error');
             }
           });
-        });
-      });
+        }
+      },
 
-      document.getElementById('btn-create-room').addEventListener('click', createRoom);
-      document.getElementById('btn-join-room').addEventListener('click', joinRoom);
+      initScratchCanvas() {
+        const canvas = document.getElementById('scratch-canvas');
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width || 360;
+        canvas.height = rect.height || 112;
+        const ctx = canvas.getContext('2d');
 
-      document.getElementById('btn-copy-code').addEventListener('click', () => {
-        const code = document.getElementById('lobby-code-display').textContent.trim();
-        const temp = document.createElement('textarea');
-        temp.value = code;
-        document.body.appendChild(temp);
-        temp.select();
-        document.execCommand('copy');
-        document.body.removeChild(temp);
-        showToast(`입장 코드 [${code}]가 클립보드에 복사되었습니다!`, 'success');
-      });
+        ctx.fillStyle = '#3f3f46';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < 350; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#52525b' : '#27272a';
+          ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 3, 3);
+        }
+        ctx.fillStyle = '#d4d4d8';
+        ctx.font = 'bold 13px "Noto Sans KR"';
+        ctx.textAlign = 'center';
+        ctx.fillText('손가락으로 여기를 문질러 닦아내세요', canvas.width / 2, canvas.height / 2 + 5);
 
-      document.getElementById('btn-leave-lobby').addEventListener('click', () => {
-        if (state.unsubscribeRoom) state.unsubscribeRoom();
-        state.roomData = null;
-        switchView('view-home');
-      });
+        let drawing = false;
+        const erase = (x, y) => {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.beginPath();
+          ctx.arc(x, y, 22, 0, Math.PI * 2);
+          ctx.fill();
+        };
+        const pos = (e) => {
+          const r = canvas.getBoundingClientRect();
+          const cx = e.touches ? e.touches[0].clientX : e.clientX;
+          const cy = e.touches ? e.touches[0].clientY : e.clientY;
+          return { x: cx - r.left, y: cy - r.top };
+        };
 
-      document.getElementById('btn-start-game').addEventListener('click', startGame);
+        canvas.addEventListener('mousedown', (e) => { drawing = true; const p = pos(e); erase(p.x, p.y); });
+        canvas.addEventListener('mousemove', (e) => { if (drawing) { const p = pos(e); erase(p.x, p.y); } });
+        window.addEventListener('mouseup', () => { drawing = false; });
 
-      // 시점 전환 (P1 ~ P5)
-      document.querySelectorAll('.persp-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.viewSlot = Number(btn.dataset.slot);
-          updateGameHUD();
-          if (state.roomData) renderStage(state.roomData.currentStage);
-        });
-      });
+        canvas.addEventListener('touchstart', (e) => { drawing = true; const p = pos(e); erase(p.x, p.y); }, { passive: true });
+        canvas.addEventListener('touchmove', (e) => { if (drawing) { const p = pos(e); erase(p.x, p.y); } }, { passive: true });
+        canvas.addEventListener('touchend', () => { drawing = false; });
+      },
 
-      // 채팅 및 퀵 시그널
-      document.getElementById('chat-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const input = document.getElementById('chat-input');
-        sendTeamMessage(input.value);
-        input.value = '';
-      });
+      advanceStep() {
+        const room = this.state.room;
+        const theme = this.state.selectedTheme;
+        if (!room || !theme) return;
 
-      document.querySelectorAll('.quick-ping').forEach(btn => {
-        btn.addEventListener('click', () => {
-          sendTeamMessage(btn.dataset.msg);
-        });
-      });
+        if (room.currentStep + 1 < theme.steps.length) {
+          room.currentStep += 1;
+          room.messages.push({ sender: 'SYSTEM', text: `🔓 ${room.currentStep}단계 돌파! 다음 단계로 이동합니다.` });
+          SyncService.saveRoom(room);
 
-      // 힌트 모달
-      document.getElementById('btn-open-hint').addEventListener('click', openHintModal);
-      document.getElementById('hint-cancel-btn').addEventListener('click', () => {
-        document.getElementById('hint-modal').classList.add('hidden');
-      });
-      document.getElementById('hint-confirm-btn').addEventListener('click', confirmUseHint);
+          this.toast(`🔓 ${room.currentStep}단계 해결! 다음 봉인으로 이동합니다.`, 'success');
+          this.resetStepInputs();
+          this.renderGameplayStep();
+          this.updateGameplayHUD();
+          this.renderChatLog();
+        } else {
+          this.finishGame(true);
+        }
+      },
 
-      // 홈에서 리더보드 바로보기
-      document.getElementById('btn-open-leaderboard-home').addEventListener('click', () => {
-        state.roomData = { status: 'cleared', clearSeconds: 0, hintsUsed: 0 };
-        document.getElementById('ending-badge').textContent = 'HALL OF FAME';
-        document.getElementById('ending-title').textContent = '명예의 전당';
-        document.getElementById('ending-title').className = 'font-horror text-4xl text-amber-400 mb-2';
-        document.getElementById('ending-subtitle').textContent = '거제공고 기숙사 최단 시간 탈출 팀 및 개인 기록 순위입니다.';
-        document.getElementById('ending-clear-time').textContent = '--:--';
-        document.getElementById('ending-grade').textContent = 'TOP 10';
-        document.getElementById('ending-hints').textContent = '-';
-        loadLeaderboard('all');
-        switchView('view-ending');
-      });
+      finishGame(isCleared) {
+        this.stopTimer();
+        const room = this.state.room;
+        const theme = this.state.selectedTheme;
+        if (!room || !theme) return;
 
-      // 리더보드 필터
-      document.querySelectorAll('.lb-filter-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const f = btn.dataset.filter;
-          document.querySelectorAll('.lb-filter-btn').forEach(b => {
-            b.className = b.dataset.filter === f
-              ? 'lb-filter-btn px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold'
-              : 'lb-filter-btn px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px] font-bold';
+        const totalSec = theme.timeLimitMin * 60;
+        const rem = this.getRemainingSeconds();
+        const clearSeconds = isCleared ? Math.max(1, totalSec - rem) : totalSec;
+
+        room.status = isCleared ? 'cleared' : 'failed';
+        room.clearSeconds = clearSeconds;
+        SyncService.saveRoom(room);
+
+        if (isCleared) {
+          const teamLabel = room.mode === 'team'
+            ? `${room.players[0]?.name || this.state.nickname} 외 ${Math.max(0, room.players.length - 1)}명`
+            : this.state.nickname;
+
+          SyncService.addRanking({
+            teamName: teamLabel,
+            themeTitle: theme.title,
+            mode: room.mode,
+            clearSeconds,
+            hintsUsed: room.hintsUsed || 0
           });
-          loadLeaderboard(f);
-        });
-      });
+        }
 
-      document.getElementById('btn-back-home').addEventListener('click', () => {
-        stopTimerLoop();
-        if (state.unsubscribeRoom) state.unsubscribeRoom();
-        state.roomData = null;
-        switchView('view-home');
-      });
-    });
+        this.renderResultScreen();
+        this.showView('view-result');
+      },
+
+      renderResultScreen() {
+        const room = this.state.room;
+        const theme = this.state.selectedTheme;
+        if (!room || !theme) return;
+
+        const ok = room.status === 'cleared';
+        const badge = document.getElementById('result-status-badge');
+        const title = document.getElementById('result-title');
+
+        if (ok) {
+          badge.className = 'inline-block px-3 py-1 rounded-full bg-emerald-950 border border-emerald-600 text-emerald-400 text-xs font-bold mb-2';
+          badge.textContent = 'ESCAPE COMPLETE';
+          title.textContent = '탈출 성공!';
+          title.className = 'font-display text-4xl text-emerald-400 mb-1';
+        } else {
+          badge.className = 'inline-block px-3 py-1 rounded-full bg-red-950 border border-red-600 text-red-400 text-xs font-bold mb-2';
+          badge.textContent = 'TIME OVER';
+          title.textContent = '탈출 실패...';
+          title.className = 'font-display text-4xl text-red-500 mb-1';
+        }
+
+        document.getElementById('result-theme-name').textContent = `[${theme.genre}] ${theme.title}`;
+        document.getElementById('result-time').textContent = this.formatTime(room.clearSeconds);
+        document.getElementById('result-hints').textContent = `${room.hintsUsed || 0}회`;
+
+        let grade = 'F';
+        if (ok) {
+          if (room.clearSeconds <= 600) grade = 'S+ (전설)';
+          else if (room.clearSeconds <= 900) grade = 'S (우수)';
+          else if (room.clearSeconds <= 1100) grade = 'A (합격)';
+          else grade = 'B (생존)';
+        }
+        document.getElementById('result-grade').textContent = grade;
+
+        const ranks = SyncService.getRankings().slice(0, 8);
+        document.getElementById('result-ranking-list').innerHTML = ranks.map((r, i) => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs">
+            <div class="truncate pr-2">
+              <span class="font-bold text-amber-400 mr-1.5">${i + 1}위</span>
+              <span class="text-zinc-200 font-bold">${r.teamName}</span>
+              <span class="text-[10px] text-zinc-500 ml-1">(${r.themeTitle})</span>
+            </div>
+            <span class="font-mono-code font-bold text-emerald-400 shrink-0">${this.formatTime(r.clearSeconds)}</span>
+          </div>
+        `).join('');
+      },
+
+      // -------------------- 채팅 및 모달 제어 --------------------
+      renderChatLog() {
+        const logEl = document.getElementById('game-chat-log');
+        const msgs = this.state.room?.messages || [];
+        if (msgs.length === 0) return;
+        logEl.innerHTML = msgs.slice(-20).map(m => {
+          if (m.sender === 'SYSTEM') return `<div class="text-emerald-400 font-medium">${m.text}</div>`;
+          return `<div><span class="text-red-400 font-bold">[${m.sender}]</span> <span class="text-zinc-200">${m.text}</span></div>`;
+        }).join('');
+        logEl.scrollTop = logEl.scrollHeight;
+      },
+
+      sendChat(text) {
+        if (!text.trim() || !this.state.room) return;
+        this.state.room.messages.push({ sender: this.state.nickname || '대원', text: text.trim() });
+        SyncService.saveRoom(this.state.room);
+        this.renderChatLog();
+      },
+
+      openRankingModal(tab = 'team') {
+        const all = SyncService.getRankings();
+        const filtered = all.filter(r => r.mode === tab);
+        const listEl = document.getElementById('ranking-modal-list');
+
+        listEl.innerHTML = filtered.map((r, i) => {
+          const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}위`;
+          return `
+            <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs">
+              <div class="truncate pr-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-amber-400">${medal}</span>
+                  <span class="font-bold text-white truncate">${r.teamName}</span>
+                </div>
+                <div class="text-[10px] text-zinc-400 mt-0.5">테마: ${r.themeTitle} · 힌트 ${r.hintsUsed}회</div>
+              </div>
+              <div class="font-mono-code font-bold text-emerald-400 text-sm shrink-0">
+                ${this.formatTime(r.clearSeconds)}
+              </div>
+            </div>
+          `;
+        }).join('') || `<div class="text-center text-xs text-zinc-500 py-8">아직 등록된 기록이 없습니다.</div>`;
+
+        document.querySelectorAll('.rank-tab-btn').forEach(btn => {
+          btn.className = btn.dataset.rankTab === tab
+            ? 'rank-tab-btn py-2 rounded-lg bg-red-600 text-white text-xs font-bold transition'
+            : 'rank-tab-btn py-2 rounded-lg text-zinc-400 hover:text-white text-xs font-bold transition';
+        });
+
+        document.getElementById('modal-ranking').classList.remove('hidden');
+      },
+
+      // -------------------- 전체 이벤트 바인딩 --------------------
+      bindGlobalEvents() {
+        // 1. 로비 장르 필터
+        document.querySelectorAll('.genre-filter-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const g = btn.dataset.genre;
+            document.querySelectorAll('.genre-filter-btn').forEach(b => {
+              b.className = b.dataset.genre === g
+                ? 'genre-filter-btn py-2 rounded-xl bg-white text-zinc-950 text-xs font-extrabold transition'
+                : 'genre-filter-btn py-2 rounded-xl bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800 text-xs font-bold transition';
+            });
+            this.renderThemesGrid(g);
+          });
+        });
+
+        // 로비 하단 빠른 팀 코드 입장
+        document.getElementById('btn-quick-join').addEventListener('click', () => {
+          const code = document.getElementById('quick-join-code').value;
+          this.joinExistingTeamRoom(code);
+        });
+
+        // 랭킹 & 폴더 구조 모달 열기/닫기
+        document.getElementById('btn-open-ranking').addEventListener('click', () => this.openRankingModal('team'));
+        document.getElementById('btn-ranking-close').addEventListener('click', () => {
+          document.getElementById('modal-ranking').classList.add('hidden');
+        });
+        document.querySelectorAll('.rank-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => this.openRankingModal(btn.dataset.rankTab));
+        });
+
+        document.getElementById('btn-open-guide').addEventListener('click', () => {
+          document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-guide-close').addEventListener('click', () => {
+          document.getElementById('modal-guide').classList.add('hidden');
+        });
+        document.getElementById('btn-copy-schema').addEventListener('click', () => {
+          const text = document.getElementById('schema-code-block').textContent;
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          this.toast('테마/문제 JSON 스키마 예시가 복사되었습니다!', 'success');
+        });
+
+        // 2. 방탈출 입구 & 참가자 등록 화면
+        document.getElementById('btn-back-themes').addEventListener('click', () => {
+          this.showView('view-lobby-themes');
+        });
+
+        document.querySelectorAll('.reg-mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.regMode;
+            this.state.regMode = mode;
+            document.querySelectorAll('.reg-mode-btn').forEach(b => {
+              if (b.dataset.regMode === mode) {
+                b.className = 'reg-mode-btn p-3 rounded-xl border border-red-500 bg-red-950/40 text-white text-left transition';
+              } else {
+                b.className = 'reg-mode-btn p-3 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 text-left transition';
+              }
+            });
+            document.getElementById('team-entry-options').classList.toggle('hidden', mode !== 'team');
+            document.getElementById('solo-entry-options').classList.toggle('hidden', mode !== 'solo');
+          });
+        });
+
+        document.getElementById('btn-create-team-room').addEventListener('click', () => this.createTeamRoom());
+        document.getElementById('btn-join-team-room').addEventListener('click', () => {
+          this.joinExistingTeamRoom(document.getElementById('reg-join-code').value);
+        });
+        document.getElementById('btn-start-solo-direct').addEventListener('click', () => this.startSoloDirect());
+
+        document.getElementById('btn-copy-wait-code').addEventListener('click', () => {
+          const code = document.getElementById('wait-room-code').textContent.trim();
+          const ta = document.createElement('textarea');
+          ta.value = code;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          this.toast(`팀 초대 코드 [${code}]가 복사되었습니다!`, 'success');
+        });
+
+        document.getElementById('btn-add-bot-player').addEventListener('click', () => this.addBotPlayerToRoom());
+        document.getElementById('btn-launch-escape').addEventListener('click', () => this.launchGameplay());
+
+        // 3. 인게임 시점 전환 (P1~P5) & 힌트 & 무전 채팅
+        document.querySelectorAll('.slot-switch-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.state.viewSlot = Number(btn.dataset.slot);
+            this.updateGameplayHUD();
+            this.renderGameplayStep();
+          });
+        });
+
+        document.getElementById('btn-game-hint').addEventListener('click', () => {
+          const step = this.state.selectedTheme?.steps[this.state.room?.currentStep];
+          if (!step) return;
+          const box = document.getElementById('hint-reveal-box');
+          box.classList.add('hidden');
+          box.textContent = step.hint;
+          document.getElementById('btn-hint-confirm').classList.remove('hidden');
+          document.getElementById('modal-hint').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-hint-close').addEventListener('click', () => {
+          document.getElementById('modal-hint').classList.add('hidden');
+        });
+
+        document.getElementById('btn-hint-confirm').addEventListener('click', () => {
+          document.getElementById('hint-reveal-box').classList.remove('hidden');
+          document.getElementById('btn-hint-confirm').classList.add('hidden');
+          if (this.state.room) {
+            this.state.room.penaltySeconds = (this.state.room.penaltySeconds || 0) + 30;
+            this.state.room.hintsUsed = (this.state.room.hintsUsed || 0) + 1;
+            SyncService.saveRoom(this.state.room);
+            this.toast('⏳ 힌트 사용으로 제한 시간 30초가 차감되었습니다.', 'warning');
+          }
+        });
+
+        document.getElementById('btn-toggle-chat').addEventListener('click', () => {
+          this.state.chatOpen = !this.state.chatOpen;
+          document.getElementById('chat-drawer-body').classList.toggle('hidden', !this.state.chatOpen);
+        });
+
+        document.querySelectorAll('.chat-quick-btn').forEach(btn => {
+          btn.addEventListener('click', () => this.sendChat(btn.dataset.msg));
+        });
+
+        document.getElementById('game-chat-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('game-chat-input');
+          this.sendChat(input.value);
+          input.value = '';
+        });
+
+        document.getElementById('btn-quit-game').addEventListener('click', () => {
+          this.stopTimer();
+          this.showView('view-lobby-themes');
+        });
+
+        document.getElementById('btn-result-home').addEventListener('click', () => {
+          this.stopTimer();
+          this.showView('view-lobby-themes');
+        });
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => App.init());
   </script>
 </body>
 </html>
