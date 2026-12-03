@@ -8,10 +8,16 @@
     return;
   }
 
-  const ROLE_TITLES = ["팀장", "", "", "", ""];
+  const ROLE_TITLES = ["팀장", "공고1", "공고2", "공고3", "공고4"];
 
-  // 역할 표시: P1팀장(참가자이름), P2(참가자이름), P3(참가자이름), P4(참가자이름), P5(참가자이름)
+  // 역할 표시:
+  // - 개인전(solo): P1(참가자이름), P2(참가자이름), P3(참가자이름), P4(참가자이름), P5(참가자이름)
+  // - 팀전(team): P1팀장(참가자이름), P2(참가자이름), P3(참가자이름), P4(참가자이름), P5(참가자이름)
   function roleLabel(idx) {
+    const soloName = (state.nickname || (document.getElementById("playerNameInput") && document.getElementById("playerNameInput").value.trim()) || "참가자");
+    if (state.mode === "solo") {
+      return `P${idx + 1}(${soloName})`;
+    }
     const p = state.players[idx];
     const who = (p && p.name) ? p.name : (idx === state.myRoleIndex && state.nickname ? state.nickname : "대기중");
     if (idx === 0) {
@@ -49,12 +55,8 @@
   };
 
   function generateRoomCode() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let code = "";
-    for (let i = 0; i < 6; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return code;
+    const num = Math.floor(Math.random() * 10000);
+    return String(num).padStart(4, "0");
   }
 
   function formatTime(sec) {
@@ -317,18 +319,27 @@
             </div>
 
             <div id="joinCodeBox" class="input-group hidden">
-              <label for="joinCodeInput">생성된 팀 방 코드 6자리 입력</label>
+              <label for="joinCodeInput">생성된 팀 방 코드 4자리 입력</label>
               <div style="display:flex; gap:8px;">
-                <input type="text" id="joinCodeInput" class="text-input" placeholder="예: A7K9P2" maxlength="6" style="text-transform:uppercase;" />
+                <input type="text" id="joinCodeInput" class="text-input" inputmode="numeric" pattern="[0-9]*" placeholder="예: 4829" maxlength="4" style="letter-spacing:0.15em; font-weight:700;" />
                 <button type="button" class="btn btn-primary" onclick="EscapeEngine.joinRoom()">코드 확인 및 참여</button>
               </div>
-              <div class="helper-note">방장이 만든 유효한 6자리 코드를 입력해야 입장할 수 있습니다.</div>
+              <div class="helper-note">방장이 만든 유효한 숫자 4자리 코드를 입력하거나 QR코드를 스캔해 입장하세요.</div>
             </div>
 
             <div id="waitingRoomBox" class="hidden" style="background:#0f141f; padding:14px; border-radius:12px; border:1px solid #2a3447; margin-top:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:0.85rem; color:#94a3b8;">팀 대기실 코드</span>
-                <strong id="displayRoomCode" style="font-family:monospace; font-size:1.3rem; color:#38bdf8; letter-spacing:0.15em;">------</strong>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                <div>
+                  <span style="font-size:0.85rem; color:#94a3b8; display:block;">팀 대기실 코드 (숫자 4자리)</span>
+                  <strong id="displayRoomCode" style="font-family:monospace; font-size:1.5rem; color:#38bdf8; letter-spacing:0.2em;">----</strong>
+                </div>
+                <div id="roomQrBox" style="display:flex; align-items:center; gap:10px; background:#141b29; padding:8px 10px; border-radius:10px; border:1px solid #2a3447;">
+                  <img id="roomQrImg" alt="팀 대기실 입장 QR코드" width="76" height="76" style="border-radius:6px; background:#ffffff; padding:3px; display:block;" />
+                  <div style="font-size:0.75rem; color:#cbd5e1; line-height:1.35;">
+                    <div style="font-weight:700; color:#fbbf24; margin-bottom:2px;">📱 QR코드로 바로 입장</div>
+                    <div style="color:#94a3b8;">카메라 스캔 시<br/>코드 자동 입력</div>
+                  </div>
+                </div>
               </div>
               <div class="player-slots" id="playerSlots"></div>
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -415,6 +426,50 @@
       assignedEl.textContent = `내 배정 역할: ${roleLabel(state.myRoleIndex)}`;
     }
   }
+
+  function updateRoomQr(code) {
+    const qrBox = document.getElementById("roomQrBox");
+    const qrImg = document.getElementById("roomQrImg");
+    if (!qrImg || !qrBox) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", code);
+    const inviteUrl = url.toString();
+    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(inviteUrl)}`;
+    qrImg.title = inviteUrl;
+  }
+
+  function applyQueryRoomCode() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qRoom = (params.get("room") || "").trim();
+      if (/^\d{4}$/.test(qRoom)) {
+        const joinBox = document.getElementById("joinCodeBox");
+        const joinInput = document.getElementById("joinCodeInput");
+        const nameInput = document.getElementById("playerNameInput");
+        if (joinBox) joinBox.classList.remove("hidden");
+        if (joinInput) joinInput.value = qRoom;
+
+        const tryInstantJoin = () => {
+          const currentName = (nameInput && nameInput.value.trim()) || "";
+          if (currentName && !state.roomCode && window.EscapeEngine) {
+            window.EscapeEngine.joinRoom({ silentMissingName: true, codeOverride: qRoom });
+          }
+        };
+
+        if (nameInput && nameInput.value.trim()) {
+          setTimeout(tryInstantJoin, 80);
+        } else if (nameInput) {
+          nameInput.focus();
+          nameInput.addEventListener("change", tryInstantJoin);
+          nameInput.addEventListener("blur", tryInstantJoin);
+          nameInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") tryInstantJoin();
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
 
   function escapeTextForDisplay(str) {
     return String(str)
@@ -662,12 +717,19 @@
   window.EscapeEngine = {
     selectMode(mode) {
       state.mode = mode;
+      const nameInput = document.getElementById("playerNameInput");
+      if (nameInput && nameInput.value.trim()) {
+        state.nickname = nameInput.value.trim();
+      }
       const isTeam = mode === "team";
       document.getElementById("tabTeam").classList.toggle("active", isTeam);
       document.getElementById("tabTeam").setAttribute("aria-selected", String(isTeam));
       document.getElementById("tabSolo").classList.toggle("active", !isTeam);
       document.getElementById("tabSolo").setAttribute("aria-selected", String(!isTeam));
       document.getElementById("teamSetupBox").classList.toggle("hidden", !isTeam);
+      if (!document.getElementById("playView").classList.contains("hidden")) {
+        renderStep();
+      }
     },
     createRoom() {
       const name = document.getElementById("playerNameInput").value.trim();
@@ -690,6 +752,7 @@
       document.getElementById("joinCodeBox").classList.add("hidden");
       document.getElementById("waitingRoomBox").classList.remove("hidden");
       document.getElementById("displayRoomCode").textContent = state.roomCode;
+      updateRoomQr(state.roomCode);
       renderSlots();
       setupSyncChannel(state.roomCode);
       if (state.firebaseUrl) dbAddPlayer(state.roomCode, name);
@@ -697,16 +760,22 @@
     toggleJoinInput() {
       document.getElementById("joinCodeBox").classList.toggle("hidden");
     },
-    async joinRoom() {
+    async joinRoom(opts = {}) {
+      const silentMissingName = Boolean(opts && opts.silentMissingName);
       const name = document.getElementById("playerNameInput").value.trim();
       if (!name) {
-        alert("참가자 이름을 먼저 입력해주세요!");
-        document.getElementById("playerNameInput").focus();
+        if (!silentMissingName) {
+          alert("참가자 이름을 먼저 입력해주세요!");
+          document.getElementById("playerNameInput").focus();
+        }
         return;
       }
-      const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
-      if (!/^[A-Z0-9]{6}$/.test(code)) {
-        alert("영문·숫자 6자리 초대 코드를 정확히 입력하세요.");
+      const rawCode = (opts && opts.codeOverride) || document.getElementById("joinCodeInput").value.trim();
+      const code = String(rawCode).trim();
+      if (!/^\d{4}$/.test(code)) {
+        if (!silentMissingName) {
+          alert("숫자 4자리 초대 코드를 정확히 입력하세요.");
+        }
         return;
       }
 
@@ -767,8 +836,11 @@
         players: state.players
       });
 
+      const joinBoxEl = document.getElementById("joinCodeBox");
+      if (joinBoxEl) joinBoxEl.classList.add("hidden");
       document.getElementById("waitingRoomBox").classList.remove("hidden");
       document.getElementById("displayRoomCode").textContent = state.roomCode;
+      updateRoomQr(state.roomCode);
       renderSlots();
       setupSyncChannel(state.roomCode);
       sendRemoteEvent({ type: "JOIN", name });
@@ -957,5 +1029,8 @@
       .join("");
   }
 
-  document.addEventListener("DOMContentLoaded", initLobbyUI);
+  document.addEventListener("DOMContentLoaded", () => {
+    initLobbyUI();
+    applyQueryRoomCode();
+  });
 })();
