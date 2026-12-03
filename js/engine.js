@@ -14,12 +14,21 @@
   // - 개인전(solo): P1(참가자이름), P2(참가자이름), P3(참가자이름), P4(참가자이름), P5(참가자이름)
   // - 팀전(team): P1팀장(참가자이름), P2(참가자이름), P3(참가자이름), P4(참가자이름), P5(참가자이름)
   function roleLabel(idx) {
-    const soloName = (state.nickname || (document.getElementById("playerNameInput") && document.getElementById("playerNameInput").value.trim()) || "참가자");
+    const soloName =
+      state.nickname ||
+      (document.getElementById("playerNameInput") &&
+        document.getElementById("playerNameInput").value.trim()) ||
+      "참가자";
     if (state.mode === "solo") {
       return `P${idx + 1}(${soloName})`;
     }
     const p = state.players[idx];
-    const who = (p && p.name) ? p.name : (idx === state.myRoleIndex && state.nickname ? state.nickname : "대기중");
+    const who =
+      p && p.name
+        ? p.name
+        : idx === state.myRoleIndex && state.nickname
+        ? state.nickname
+        : "대기중";
     if (idx === 0) {
       return `P1팀장(${who})`;
     }
@@ -28,9 +37,21 @@
 
   const STORAGE_ROOM_PREFIX = "geoje_escape_room_v2_";
   const STORAGE_RECORD_PREFIX = "geoje_escape_best_v2_";
-  // ★ Firebase Realtime Database 주소를 여기에 한 번만 입력하세요. 입력하면 모든 기기에서 자동 연결됩니다.
-  //   예: "https://내프로젝트-default-rtdb.firebaseio.com"  (비워 두면 같은 기기·브라우저 탭 동기화만 사용)
-  const DEFAULT_DATABASE_URL = "https://geoje-escape-game-default-rtdb.asia-southeast1.firebasedatabase.app";
+  const DEFAULT_DATABASE_URL =
+    "https://geoje-escape-game-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+  function resolveDatabaseUrl() {
+    const cfgUrl =
+      window.ESCAPE_DB_CONFIG && window.ESCAPE_DB_CONFIG.defaultDatabaseUrl
+        ? window.ESCAPE_DB_CONFIG.defaultDatabaseUrl
+        : "";
+    return normalizeFirebaseUrl(cfgUrl || DEFAULT_DATABASE_URL);
+  }
+
+  function normalizeFirebaseUrl(url) {
+    if (!url) return "";
+    return String(url).trim().replace(/\/+$/, "");
+  }
 
   let state = {
     mode: "team",
@@ -39,7 +60,10 @@
     myRoleIndex: 0,
     players: [],
     currentStep: 0,
+    timeLimitSec: (data.timeLimitMinutes || 20) * 60,
     timeLeft: (data.timeLimitMinutes || 20) * 60,
+    startTimestamp: null,
+    gameStarted: false,
     timerId: null,
     isSubmitting: false,
     isFinished: false,
@@ -49,8 +73,9 @@
     selectedChoice: null,
     switches: [false, false, false, false],
     channel: null,
-    firebaseUrl: normalizeFirebaseUrl(DEFAULT_DATABASE_URL),
+    firebaseUrl: resolveDatabaseUrl(),
     firebasePollId: null,
+    metaPollId: null,
     seenRemoteEvents: {}
   };
 
@@ -84,7 +109,10 @@
         date: new Date().toLocaleDateString("ko-KR")
       };
       try {
-        localStorage.setItem(STORAGE_RECORD_PREFIX + themeId, JSON.stringify(record));
+        localStorage.setItem(
+          STORAGE_RECORD_PREFIX + themeId,
+          JSON.stringify(record)
+        );
       } catch (_) {}
       return true;
     }
@@ -93,7 +121,9 @@
 
   function readLocalRoom(code) {
     try {
-      const raw = localStorage.getItem(STORAGE_ROOM_PREFIX + data.id + "_" + code);
+      const raw = localStorage.getItem(
+        STORAGE_ROOM_PREFIX + data.id + "_" + code
+      );
       return raw ? JSON.parse(raw) : null;
     } catch (_) {
       return null;
@@ -102,13 +132,16 @@
 
   function writeLocalRoom(code, roomObj) {
     try {
-      localStorage.setItem(STORAGE_ROOM_PREFIX + data.id + "_" + code, JSON.stringify(roomObj));
+      localStorage.setItem(
+        STORAGE_ROOM_PREFIX + data.id + "_" + code,
+        JSON.stringify(roomObj)
+      );
     } catch (_) {}
   }
 
-  function normalizeFirebaseUrl(url) {
-    if (!url) return "";
-    return url.trim().replace(/\/+$/, "");
+  function dbRoomRootUrl(code) {
+    const base = normalizeFirebaseUrl(state.firebaseUrl);
+    return `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(code)}`;
   }
 
   async function sendRemoteEvent(eventObj) {
@@ -126,8 +159,7 @@
     }
 
     if (state.firebaseUrl && state.roomCode) {
-      const base = normalizeFirebaseUrl(state.firebaseUrl);
-      const path = `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(state.roomCode)}/events.json`;
+      const path = `${dbRoomRootUrl(state.roomCode)}/events.json`;
       try {
         await fetch(path, {
           method: "POST",
@@ -138,14 +170,50 @@
     }
   }
 
+  async function writeRoomStartMeta(code, startTs) {
+    const cur = readLocalRoom(code) || { code, players: state.players };
+    cur.started = true;
+    cur.startTimestamp = startTs;
+    writeLocalRoom(code, cur);
+
+    if (state.firebaseUrl && code) {
+      try {
+        await fetch(`${dbRoomRootUrl(code)}/meta.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            started: true,
+            startTimestamp: startTs,
+            startedBy: state.nickname || "팀장"
+          })
+        });
+      } catch (_) {}
+    }
+  }
+
+  async function fetchRoomStartMeta(code) {
+    const local = readLocalRoom(code);
+    if (local && local.started && typeof local.startTimestamp === "number") {
+      return { started: true, startTimestamp: local.startTimestamp };
+    }
+    if (!state.firebaseUrl || !code) return null;
+    try {
+      const res = await fetch(`${dbRoomRootUrl(code)}/meta.json`);
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (json && json.started && typeof json.startTimestamp === "number") {
+        return json;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /* ===== 팀 참가자 명단을 DB에 저장해 기기 간 역할(P1~P5) 배정을 맞춘다 ===== */
   function dbPlayersUrl(code, key) {
-    const base = normalizeFirebaseUrl(state.firebaseUrl);
-    const root = `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(code)}/players`;
+    const root = `${dbRoomRootUrl(code)}/players`;
     return key ? `${root}/${encodeURIComponent(key)}.json` : `${root}.json`;
   }
 
-  // 반환: 접속 순서대로 정렬된 [{name,key,ts}] / 통신 실패 시 null
   async function dbFetchPlayers(code) {
     if (!state.firebaseUrl) return null;
     try {
@@ -154,9 +222,13 @@
       const json = await res.json();
       if (!json || typeof json !== "object") return [];
       const list = Object.keys(json)
-        .map((k) => ({ key: k, name: json[k] && json[k].name, ts: (json[k] && json[k].ts) || 0 }))
+        .map((k) => ({
+          key: k,
+          name: json[k] && json[k].name,
+          ts: (json[k] && json[k].ts) || 0
+        }))
         .filter((p) => p.name)
-        .sort((a, b) => (a.ts - b.ts) || (a.key < b.key ? -1 : 1));
+        .sort((a, b) => a.ts - b.ts || (a.key < b.key ? -1 : 1));
       const seen = {};
       return list.filter((p) => (seen[p.name] ? false : (seen[p.name] = true)));
     } catch (_) {
@@ -182,7 +254,9 @@
 
   async function dbRemovePlayer(code, key) {
     if (!state.firebaseUrl || !key) return;
-    try { await fetch(dbPlayersUrl(code, key), { method: "DELETE" }); } catch (_) {}
+    try {
+      await fetch(dbPlayersUrl(code, key), { method: "DELETE" });
+    } catch (_) {}
   }
 
   async function syncPlayersFromDb() {
@@ -192,23 +266,95 @@
     state.players = list.slice(0, 5).map((p) => ({ name: p.name }));
     const idx = state.players.findIndex((p) => p.name === state.nickname);
     if (idx >= 0) state.myRoleIndex = idx;
-    writeLocalRoom(state.roomCode, { code: state.roomCode, players: state.players });
+    const cur = readLocalRoom(state.roomCode) || { code: state.roomCode };
+    cur.players = state.players;
+    writeLocalRoom(state.roomCode, cur);
     renderSlots();
   }
 
+  function beginPlaySession(startTs) {
+    if (state.gameStarted || state.isFinished) return;
+    state.gameStarted = true;
+    state.startTimestamp = typeof startTs === "number" ? startTs : Date.now();
+
+    if (state.metaPollId) {
+      clearInterval(state.metaPollId);
+      state.metaPollId = null;
+    }
+
+    const elapsedInit = Math.max(
+      0,
+      Math.floor((Date.now() - state.startTimestamp) / 1000)
+    );
+    state.timeLeft = Math.max(0, state.timeLimitSec - elapsedInit);
+
+    document.getElementById("entranceView").classList.add("hidden");
+    document.getElementById("playView").classList.remove("hidden");
+
+    const hudTimerEl = document.getElementById("hudTimer");
+    if (hudTimerEl) {
+      hudTimerEl.textContent = formatTime(state.timeLeft);
+      hudTimerEl.classList.toggle("danger", state.timeLeft <= 60);
+    }
+
+    document.getElementById("hudRoomInfo").textContent =
+      state.mode === "team"
+        ? `팀전 [${state.roomCode}] · ${roleLabel(state.myRoleIndex)}`
+        : `개인 기록전 · ${state.nickname}`;
+
+    addChatMessage(
+      "시스템",
+      state.mode === "team"
+        ? `[${data.title}] 팀 동시 시작! 배정 역할(${roleLabel(state.myRoleIndex)}) 단서를 함께 조합하세요.`
+        : `[${data.title}] 개인 기록전 시작! 최단 클리어 타임에 도전하세요.`
+    );
+    renderStep();
+
+    if (state.timerId) clearInterval(state.timerId);
+    state.timerId = setInterval(() => {
+      if (state.isFinished) return;
+      const elapsedSec = Math.max(
+        0,
+        Math.floor((Date.now() - state.startTimestamp) / 1000)
+      );
+      state.timeLeft = Math.max(0, state.timeLimitSec - elapsedSec);
+      const timerEl = document.getElementById("hudTimer");
+      if (timerEl) {
+        timerEl.textContent = formatTime(state.timeLeft);
+        timerEl.classList.toggle("danger", state.timeLeft <= 60);
+      }
+      if (state.timeLeft <= 0) {
+        finishGame(false);
+      }
+    }, 500);
+  }
+
   function handleIncomingEvent(msg) {
-    if (!msg || !msg.id || state.seenRemoteEvents[msg.id] || state.isFinished) return;
+    if (!msg || !msg.id || state.seenRemoteEvents[msg.id] || state.isFinished)
+      return;
     state.seenRemoteEvents[msg.id] = true;
 
     if (msg.type === "JOIN") {
-      if (state.players.length < 5 && !state.players.some((p) => p.name === msg.name)) {
+      if (
+        state.players.length < 5 &&
+        !state.players.some((p) => p.name === msg.name)
+      ) {
         state.players.push({ name: msg.name });
         renderSlots();
-        const currentRoom = readLocalRoom(state.roomCode) || { code: state.roomCode, players: [] };
+        const currentRoom = readLocalRoom(state.roomCode) || {
+          code: state.roomCode,
+          players: []
+        };
         currentRoom.players = state.players;
         writeLocalRoom(state.roomCode, currentRoom);
       }
       if (state.firebaseUrl) syncPlayersFromDb();
+    } else if (msg.type === "START_GAME") {
+      if (!state.gameStarted) {
+        beginPlaySession(
+          typeof msg.startTimestamp === "number" ? msg.startTimestamp : Date.now()
+        );
+      }
     } else if (msg.type === "CHAT") {
       addChatMessage(msg.sender || "팀원", msg.text || "");
     } else if (msg.type === "SYNC_STEP") {
@@ -219,7 +365,10 @@
         }
         state.isSubmitting = false;
         state.currentStep = msg.step;
-        addChatMessage("시스템", `${msg.by || "팀원"}님이 관문을 통과해 ${state.currentStep + 1}단계로 이동했습니다.`);
+        addChatMessage(
+          "시스템",
+          `${msg.by || "팀원"}님이 관문을 통과해 ${state.currentStep + 1}단계로 이동했습니다.`
+        );
         if (state.currentStep >= data.steps.length) {
           finishGame(true);
         } else {
@@ -229,12 +378,30 @@
     }
   }
 
+  function startWaitingRoomSync(code) {
+    if (state.metaPollId) clearInterval(state.metaPollId);
+    if (!code) return;
+    state.metaPollId = setInterval(async () => {
+      if (state.gameStarted || state.isFinished) {
+        clearInterval(state.metaPollId);
+        state.metaPollId = null;
+        return;
+      }
+      if (state.firebaseUrl) {
+        await syncPlayersFromDb();
+      }
+      const meta = await fetchRoomStartMeta(code);
+      if (meta && meta.started && !state.gameStarted) {
+        beginPlaySession(meta.startTimestamp);
+      }
+    }, 1000);
+  }
+
   function startFirebasePolling() {
     if (state.firebasePollId) clearInterval(state.firebasePollId);
     if (!state.firebaseUrl || !state.roomCode) return;
 
-    const base = normalizeFirebaseUrl(state.firebaseUrl);
-    const path = `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(state.roomCode)}/events.json`;
+    const path = `${dbRoomRootUrl(state.roomCode)}/events.json`;
 
     state.firebasePollId = setInterval(async () => {
       if (state.isFinished) return;
@@ -248,28 +415,53 @@
           handleIncomingEvent(item);
         }
       } catch (_) {}
-    }, 1500);
+    }, 1200);
   }
 
   function setupSyncChannel(code) {
     if (state.channel) {
-      try { state.channel.close(); } catch (_) {}
+      try {
+        state.channel.close();
+      } catch (_) {}
     }
     if ("BroadcastChannel" in window) {
-      state.channel = new BroadcastChannel("geoje_escape_v2_" + data.id + "_" + code);
+      state.channel = new BroadcastChannel(
+        "geoje_escape_v2_" + data.id + "_" + code
+      );
       state.channel.onmessage = (e) => handleIncomingEvent(e.data);
     }
 
     if (state.firebaseUrl) {
       startFirebasePolling();
     }
+    startWaitingRoomSync(code);
+  }
+
+  function renderPrologueHtml(prologueText) {
+    const blocks = String(prologueText || "")
+      .split(/\n\n+/)
+      .map((b) => b.trim())
+      .filter(Boolean);
+    if (!blocks.length) return "";
+    return blocks
+      .map((b) => `<p>${escapeTextForDisplay(b).replace(/\n/g, "<br/>")}</p>`)
+      .join("");
   }
 
   function initLobbyUI() {
+    const genre = data.genre || "추리";
+    const bgClass =
+      genre === "공포"
+        ? "theme-bg-horror"
+        : genre === "드라마"
+        ? "theme-bg-drama"
+        : "theme-bg-mystery";
+    document.body.classList.add(bgClass);
+
     const badgeClass =
-      data.genre === "공포"
+      genre === "공포"
         ? "badge-horror"
-        : data.genre === "드라마"
+        : genre === "드라마"
         ? "badge-drama"
         : "badge-mystery";
 
@@ -283,14 +475,15 @@
       <section id="entranceView">
         <div class="panel">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-            <span class="badge ${badgeClass}">${data.genre} 테마</span>
-            <span style="font-size:0.85rem; color:#94a3b8;">난이도 ${data.difficulty} · 총 ${data.steps.length}단계 · ${data.timeLimitMinutes}분</span>
+            <span class="badge ${badgeClass}">${escapeTextForDisplay(genre)} 테마</span>
+            <span style="font-size:0.85rem; color:#94a3b8;">난이도 ${escapeTextForDisplay(data.difficulty || "")} · 총 ${data.steps.length}단계 · ${data.timeLimitMinutes}분</span>
           </div>
-          <h1 style="font-size:1.6rem; font-weight:900; margin-bottom:10px;">${data.title}</h1>
-          <p style="color:#cbd5e1; font-size:0.94rem; background:#0f141f; padding:14px; border-radius:10px; border:1px solid #2a3447; margin-bottom:12px;">
-            ${data.prologue}
-          </p>
-          <div style="font-size:0.85rem; color:#6ee7b7; font-weight:700;">${bestText}</div>
+          <h1 style="font-size:1.6rem; font-weight:900; margin-bottom:10px;">${escapeTextForDisplay(data.title)}</h1>
+          <div class="story-box">${renderPrologueHtml(data.prologue)}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="font-size:0.85rem; color:#6ee7b7; font-weight:700;">${bestText}</div>
+            <div style="font-size:0.78rem; color:#94a3b8;">※ 시작 화면의 테마 정보와 이야기는 추리 단서와 연결됩니다.</div>
+          </div>
         </div>
 
         <div class="panel">
@@ -304,11 +497,11 @@
           <div class="mode-tabs" role="tablist">
             <button type="button" class="mode-tab active" id="tabTeam" role="tab" aria-selected="true" onclick="EscapeEngine.selectMode('team')">
               <div style="font-weight:800; font-size:1rem;">👥 팀 대항전 (최대 5명)</div>
-              <div style="font-size:0.78rem; color:#94a3b8; margin-top:4px;">배정 역할(P1~P5) 단서 협업</div>
+              <div style="font-size:0.78rem; color:#94a3b8; margin-top:4px;">팀장 시작 시 전원 동시 출발</div>
             </button>
             <button type="button" class="mode-tab" id="tabSolo" role="tab" aria-selected="false" onclick="EscapeEngine.selectMode('solo')">
               <div style="font-weight:800; font-size:1rem;">⏱️ 개인 기록전 (1인)</div>
-              <div style="font-size:0.78rem; color:#94a3b8; margin-top:4px;">모든 단서 열람 · 최단 기록 저장</div>
+              <div style="font-size:0.78rem; color:#94a3b8; margin-top:4px;">P1~P5 본인 이름 · 최단 기록 저장</div>
             </button>
           </div>
 
@@ -337,20 +530,22 @@
                   <img id="roomQrImg" alt="팀 대기실 입장 QR코드" width="76" height="76" style="border-radius:6px; background:#ffffff; padding:3px; display:block;" />
                   <div style="font-size:0.75rem; color:#cbd5e1; line-height:1.35;">
                     <div style="font-weight:700; color:#fbbf24; margin-bottom:2px;">📱 QR코드로 바로 입장</div>
-                    <div style="color:#94a3b8;">카메라 스캔 시<br/>코드 자동 입력</div>
+                    <div style="color:#94a3b8;">카메라 스캔 시<br/>대기실 자동 합류</div>
                   </div>
                 </div>
               </div>
               <div class="player-slots" id="playerSlots"></div>
+              <div id="teamSyncNotice" style="font-size:0.82rem; color:#93c5fd; background:rgba(37,99,235,0.12); border:1px solid rgba(59,130,246,0.3); padding:8px 12px; border-radius:8px; margin-bottom:10px;">
+                팀장이 <strong>방탈출 게임 시작하기</strong>를 누르면 모든 팀원이 같은 타이머로 동시에 시작합니다.
+              </div>
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-outline btn-sm" onclick="EscapeEngine.addBotPlayer()">+ 가상 팀원 추가 (테스트용)</button>
                 <span id="myAssignedRoleText" style="font-size:0.8rem; color:#fbbf24; font-weight:700;">배정 역할: P1</span>
               </div>
             </div>
-
           </div>
 
-          <button type="button" class="btn btn-primary btn-full" style="margin-top:12px; font-size:1.05rem;" onclick="EscapeEngine.startGame()">
+          <button type="button" id="startGameBtn" class="btn btn-primary btn-full" style="margin-top:12px; font-size:1.05rem;" onclick="EscapeEngine.startGame()">
             방탈출 게임 시작하기
           </button>
         </div>
@@ -405,6 +600,346 @@
         </div>
       </section>
     `;
+
+    initAtmosphereAndAudio(genre);
+  }
+
+  /* ===== 공통 분위기 배경 애니메이션 및 장르별 Web Audio 음향 ===== */
+  function initAtmosphereAndAudio(genre) {
+    if (document.getElementById("fxLayer")) return;
+
+    const reduce =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const fxLayer = document.createElement("div");
+    fxLayer.id = "fxLayer";
+    fxLayer.setAttribute("aria-hidden", "true");
+    fxLayer.innerHTML = `
+      <canvas id="fxCanvas"></canvas>
+      <div id="fxVignette"></div>
+      <svg id="fxDrips" viewBox="0 0 1000 160" preserveAspectRatio="none">
+        <g fill="#7f0000">
+          <path class="drip" d="M120 0 h14 v70 q7 22 0 30 q-7 -8 -14 -30z" />
+          <path class="drip d2" d="M470 0 h10 v110 q5 18 0 24 q-5 -6 -10 -24z" />
+          <path class="drip d3" d="M800 0 h16 v55 q8 26 0 36 q-8 -10 -16 -36z" />
+        </g>
+      </svg>
+      <svg id="fxEyes" viewBox="0 0 120 44">
+        <defs><radialGradient id="eg"><stop offset="0" stop-color="#fff7d6"/><stop offset=".5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#7f1d1d" stop-opacity="0"/></radialGradient></defs>
+        <ellipse cx="30" cy="22" rx="22" ry="11" fill="url(#eg)"/><ellipse cx="90" cy="22" rx="22" ry="11" fill="url(#eg)"/>
+        <ellipse cx="30" cy="22" rx="4" ry="9" fill="#120000"/><ellipse cx="90" cy="22" rx="4" ry="9" fill="#120000"/>
+      </svg>
+      <div id="fxGhost">
+        <svg viewBox="0 0 300 400">
+          <rect width="300" height="400" fill="rgba(0,0,0,.82)"/>
+          <path d="M70 400 V250 Q70 170 150 150 Q230 170 230 250 V400 Z" fill="#0b0b0b"/>
+          <path d="M90 140 Q90 40 150 40 Q210 40 210 140 V170 Q150 190 90 170 Z" fill="#161616" stroke="#2a2a2a" stroke-width="3"/>
+          <rect x="104" y="96" width="92" height="34" rx="6" fill="#000"/>
+          <ellipse cx="128" cy="113" rx="9" ry="6" fill="#ff7a1a"/><ellipse cx="172" cy="113" rx="9" ry="6" fill="#ff7a1a"/>
+          <path d="M120 160 Q150 172 180 160" stroke="#4a0000" stroke-width="4" fill="none"/>
+        </svg>
+      </div>
+      <div id="fxFlicker"></div>
+    `;
+    document.body.appendChild(fxLayer);
+
+    const fxCtl = document.createElement("div");
+    fxCtl.id = "fxCtl";
+    fxCtl.innerHTML = `
+      <button id="btnSound" type="button">🔊 배경 음향 켜기</button>
+      <button id="btnFx" type="button">👁 배경 연출 끄기</button>
+    `;
+    document.body.appendChild(fxCtl);
+
+    let ctx = null,
+      master = null,
+      soundOn = false,
+      fxOn = true,
+      evTimer = null,
+      nodes = {};
+
+    function noiseBuffer() {
+      const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      return b;
+    }
+
+    function env(gain, t, a, d, peak) {
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(peak, t + a);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+    }
+
+    function buildAmbience() {
+      master = ctx.createGain();
+      master.gain.value = 0;
+      master.connect(ctx.destination);
+
+      if (genre === "공포") {
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 180;
+        const g = ctx.createGain();
+        g.gain.value = 0.28;
+        [46, 49.3, 92.5].forEach((f, i) => {
+          const o = ctx.createOscillator();
+          o.type = i === 2 ? "triangle" : "sawtooth";
+          o.frequency.value = f;
+          const og = ctx.createGain();
+          og.gain.value = i === 2 ? 0.25 : 0.5;
+          o.connect(og);
+          og.connect(lp);
+          o.start();
+        });
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.08;
+        const lfoG = ctx.createGain();
+        lfoG.gain.value = 70;
+        lfo.connect(lfoG);
+        lfoG.connect(lp.frequency);
+        lfo.start();
+        lp.connect(g);
+        g.connect(master);
+
+        const n = ctx.createBufferSource();
+        n.buffer = noiseBuffer();
+        n.loop = true;
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 1400;
+        bp.Q.value = 0.7;
+        const ng = ctx.createGain();
+        ng.gain.value = 0.05;
+        n.connect(bp);
+        bp.connect(ng);
+        ng.connect(master);
+        n.start();
+        nodes.noiseBuf = n.buffer;
+      } else if (genre === "드라마") {
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 650;
+        const g = ctx.createGain();
+        g.gain.value = 0.14;
+        [130.81, 196.0, 246.94, 293.66].forEach((f, idx) => {
+          const o = ctx.createOscillator();
+          o.type = idx % 2 === 0 ? "sine" : "triangle";
+          o.frequency.value = f;
+          const og = ctx.createGain();
+          og.gain.value = 0.25;
+          o.connect(og);
+          og.connect(lp);
+          o.start();
+        });
+        lp.connect(g);
+        g.connect(master);
+      } else {
+        // 추리
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 320;
+        const g = ctx.createGain();
+        g.gain.value = 0.16;
+        [73.42, 110.0, 146.83].forEach((f, idx) => {
+          const o = ctx.createOscillator();
+          o.type = idx === 1 ? "sine" : "triangle";
+          o.frequency.value = f;
+          const og = ctx.createGain();
+          og.gain.value = 0.3;
+          o.connect(og);
+          og.connect(lp);
+          o.start();
+        });
+        lp.connect(g);
+        g.connect(master);
+      }
+    }
+
+    function playGenreCue() {
+      if (!soundOn || !ctx) return;
+      const t = ctx.currentTime;
+      if (genre === "공포") {
+        const o = ctx.createOscillator();
+        o.type = "sine";
+        o.frequency.setValueAtTime(72, t);
+        o.frequency.exponentialRampToValueAtTime(36, t + 0.22);
+        const g = ctx.createGain();
+        env(g, t, 0.01, 0.26, 0.55);
+        o.connect(g);
+        g.connect(master);
+        o.start(t);
+        o.stop(t + 0.32);
+      } else if (genre === "드라마") {
+        const notes = [523.25, 659.25, 783.99];
+        const f = notes[Math.floor(Math.random() * notes.length)];
+        const o = ctx.createOscillator();
+        o.type = "sine";
+        o.frequency.setValueAtTime(f, t);
+        const g = ctx.createGain();
+        env(g, t, 0.05, 1.1, 0.14);
+        o.connect(g);
+        g.connect(master);
+        o.start(t);
+        o.stop(t + 1.2);
+      } else {
+        const o = ctx.createOscillator();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(880, t);
+        o.frequency.exponentialRampToValueAtTime(440, t + 0.08);
+        const g = ctx.createGain();
+        env(g, t, 0.005, 0.12, 0.14);
+        o.connect(g);
+        g.connect(master);
+        o.start(t);
+        o.stop(t + 0.15);
+      }
+    }
+
+    function scheduleEvent() {
+      if (!soundOn) return;
+      playGenreCue();
+      evTimer = setTimeout(scheduleEvent, 4500 + Math.random() * 6500);
+    }
+
+    function soundStart() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
+        buildAmbience();
+      }
+      ctx.resume();
+      soundOn = true;
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setTargetAtTime(0.5, ctx.currentTime, 0.5);
+      clearTimeout(evTimer);
+      evTimer = setTimeout(scheduleEvent, 1200);
+      btnSound.textContent = "🔇 배경 음향 끄기";
+    }
+
+    function soundStop() {
+      soundOn = false;
+      clearTimeout(evTimer);
+      if (ctx) master.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+      btnSound.textContent = "🔊 배경 음향 켜기";
+    }
+
+    const eyes = document.getElementById("fxEyes");
+    const ghost = document.getElementById("fxGhost");
+    const flick = document.getElementById("fxFlicker");
+    const canvas = document.getElementById("fxCanvas");
+    const c2 = canvas.getContext("2d");
+    let particles = [],
+      W = 0,
+      H = 0;
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function spawnParticle() {
+      if (genre === "공포") {
+        particles.push({
+          x: Math.random() * W,
+          y: H + 10,
+          vx: (Math.random() - 0.5) * 0.8,
+          vy: -(0.6 + Math.random() * 1.5),
+          r: 0.9 + Math.random() * 1.7,
+          life: 1
+        });
+      } else if (genre === "드라마") {
+        particles.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: -(0.2 + Math.random() * 0.5),
+          r: 1.2 + Math.random() * 2.2,
+          life: 1
+        });
+      } else {
+        particles.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 0.4,
+          vy: (Math.random() - 0.5) * 0.4,
+          r: 1 + Math.random() * 1.6,
+          life: 1
+        });
+      }
+    }
+
+    function tick() {
+      c2.clearRect(0, 0, W, H);
+      if (fxOn && !reduce && particles.length < 48 && Math.random() < 0.32) {
+        spawnParticle();
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.004;
+        if (p.life <= 0 || p.y < -15) {
+          particles.splice(i, 1);
+          continue;
+        }
+        c2.beginPath();
+        if (genre === "공포") {
+          c2.fillStyle = `rgba(255,${Math.floor(105 + 95 * p.life)},35,${p.life * 0.85})`;
+        } else if (genre === "드라마") {
+          c2.fillStyle = `rgba(147,197,253,${p.life * 0.45})`;
+        } else {
+          c2.fillStyle = `rgba(216,180,254,${p.life * 0.5})`;
+        }
+        c2.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        c2.fill();
+      }
+      requestAnimationFrame(tick);
+    }
+    tick();
+
+    if (genre === "공포") {
+      setInterval(() => {
+        if (!fxOn || reduce || !eyes) return;
+        eyes.style.left = 6 + Math.random() * 78 + "%";
+        eyes.style.top = 12 + Math.random() * 68 + "%";
+        eyes.style.opacity = ".85";
+        setTimeout(() => {
+          eyes.style.opacity = "0";
+        }, 750);
+      }, 14000);
+
+      setInterval(() => {
+        if (!fxOn || reduce || !ghost) return;
+        ghost.style.opacity = ".45";
+        setTimeout(() => {
+          ghost.style.opacity = "0";
+        }, 140);
+      }, 36000);
+
+      setInterval(() => {
+        if (!fxOn || reduce || !flick) return;
+        flick.style.background = "rgba(0,0,0,.32)";
+        setTimeout(() => {
+          flick.style.background = "rgba(0,0,0,0)";
+        }, 80);
+      }, 11000);
+    }
+
+    const btnSound = document.getElementById("btnSound");
+    const btnFx = document.getElementById("btnFx");
+    btnSound.addEventListener("click", () => {
+      soundOn ? soundStop() : soundStart();
+    });
+    btnFx.addEventListener("click", () => {
+      fxOn = !fxOn;
+      fxLayer.style.display = fxOn ? "" : "none";
+      btnFx.textContent = fxOn ? "👁 배경 연출 끄기" : "👁 배경 연출 켜기";
+    });
   }
 
   function renderSlots() {
@@ -452,7 +987,10 @@
         const tryInstantJoin = () => {
           const currentName = (nameInput && nameInput.value.trim()) || "";
           if (currentName && !state.roomCode && window.EscapeEngine) {
-            window.EscapeEngine.joinRoom({ silentMissingName: true, codeOverride: qRoom });
+            window.EscapeEngine.joinRoom({
+              silentMissingName: true,
+              codeOverride: qRoom
+            });
           }
         };
 
@@ -469,7 +1007,6 @@
       }
     } catch (_) {}
   }
-
 
   function escapeTextForDisplay(str) {
     return String(str)
@@ -501,9 +1038,11 @@
   function setControlsDisabled(disabled) {
     const submitBtn = document.getElementById("submitAnswerBtn");
     if (submitBtn) submitBtn.disabled = disabled;
-    document.querySelectorAll("#puzzlePanel button, #puzzlePanel input").forEach((el) => {
-      el.disabled = disabled;
-    });
+    document
+      .querySelectorAll("#puzzlePanel button, #puzzlePanel input")
+      .forEach((el) => {
+        el.disabled = disabled;
+      });
   }
 
   function renderStep() {
@@ -511,7 +1050,9 @@
     state.isSubmitting = false;
 
     const step = data.steps[state.currentStep];
-    document.getElementById("hudStepProgress").textContent = `${state.currentStep + 1} / ${data.steps.length} 단계`;
+    document.getElementById("hudStepProgress").textContent = `${
+      state.currentStep + 1
+    } / ${data.steps.length} 단계`;
 
     const isSolo = state.mode === "solo";
     document.getElementById("roleGuideLabel").textContent = isSolo
@@ -523,8 +1064,12 @@
       const canView = isSolo || idx === state.myRoleIndex;
       const active = idx === state.myRoleIndex ? "active" : "";
       const lockedClass = canView ? "" : "locked";
-      const label = canView ? escapeTextForDisplay(roleLabel(idx)) : `🔒 P${idx + 1} (잠김)`;
-      return `<button type="button" class="role-btn ${active} ${lockedClass}" ${canView ? "" : 'aria-disabled="true"'} onclick="EscapeEngine.switchRole(${idx})">${label}</button>`;
+      const label = canView
+        ? escapeTextForDisplay(roleLabel(idx))
+        : `🔒 P${idx + 1} (잠김)`;
+      return `<button type="button" class="role-btn ${active} ${lockedClass}" ${
+        canView ? "" : 'aria-disabled="true"'
+      } onclick="EscapeEngine.switchRole(${idx})">${label}</button>`;
     }).join("");
 
     updateClueDisplay();
@@ -542,7 +1087,10 @@
         <div class="keypad-display" id="keypadDisplay">------</div>
         <div class="keypad-grid">
           ${[1, 2, 3, 4, 5, 6, 7, 8, 9, "C", 0, "←"]
-            .map((k) => `<button type="button" class="key-btn" onclick="EscapeEngine.pressKey('${k}')">${k}</button>`)
+            .map(
+              (k) =>
+                `<button type="button" class="key-btn" onclick="EscapeEngine.pressKey('${k}')">${k}</button>`
+            )
             .join("")}
         </div>
         <button type="button" id="submitAnswerBtn" class="btn btn-primary btn-full" onclick="EscapeEngine.checkAnswer()">6자리 비밀번호 해제</button>
@@ -557,7 +1105,9 @@
           ${shuffled
             .map(
               (w, i) =>
-                `<button type="button" class="word-chip" data-idx="${i}" onclick="EscapeEngine.pickWord(this, '${String(w).replace(/'/g, "\'")}')">${escapeTextForDisplay(w)}</button>`
+                `<button type="button" class="word-chip" data-idx="${i}" onclick="EscapeEngine.pickWord(this, '${String(
+                  w
+                ).replace(/'/g, "\'")}')">${escapeTextForDisplay(w)}</button>`
             )
             .join("")}
         </div>
@@ -569,7 +1119,9 @@
           ${step.options
             .map(
               (opt, idx) =>
-                `<button type="button" class="choice-item" id="opt_${idx}" onclick="EscapeEngine.pickChoice(${idx})">${idx + 1}. ${escapeTextForDisplay(opt)}</button>`
+                `<button type="button" class="choice-item" id="opt_${idx}" onclick="EscapeEngine.pickChoice(${idx})">${
+                  idx + 1
+                }. ${escapeTextForDisplay(opt)}</button>`
             )
             .join("")}
         </div>
@@ -581,7 +1133,9 @@
           ${[0, 1, 2, 3]
             .map(
               (i) =>
-                `<button type="button" class="switch-btn" id="sw_${i}" aria-pressed="false" onclick="EscapeEngine.toggleSwitch(${i})">스위치 ${i + 1}<br/><span>OFF</span></button>`
+                `<button type="button" class="switch-btn" id="sw_${i}" aria-pressed="false" onclick="EscapeEngine.toggleSwitch(${i})">스위치 ${
+                  i + 1
+                }<br/><span>OFF</span></button>`
             )
             .join("")}
         </div>
@@ -602,9 +1156,15 @@
     }
 
     panel.innerHTML = `
-      <div style="font-size:0.82rem; color:#38bdf8; font-weight:700; margin-bottom:4px;">STAGE ${state.currentStep + 1}</div>
-      <h3 style="font-size:1.18rem; font-weight:800; margin-bottom:8px;">${escapeTextForDisplay(step.title)}</h3>
-      <p style="color:#cbd5e1; font-size:0.93rem; margin-bottom:16px;">${escapeTextForDisplay(step.question)}</p>
+      <div style="font-size:0.82rem; color:#38bdf8; font-weight:700; margin-bottom:4px;">STAGE ${
+        state.currentStep + 1
+      }</div>
+      <h3 style="font-size:1.18rem; font-weight:800; margin-bottom:8px;">${escapeTextForDisplay(
+        step.title
+      )}</h3>
+      <p style="color:#cbd5e1; font-size:0.93rem; margin-bottom:16px;">${escapeTextForDisplay(
+        step.question
+      )}</p>
       ${interactiveHtml}
       <div id="feedbackToast" class="feedback-toast" role="status" aria-live="polite"></div>
     `;
@@ -617,9 +1177,11 @@
   function updateClueDisplay() {
     const step = data.steps[state.currentStep];
     const clues = step.clues || [];
-    const viewIdx = state.mode === "solo" ? state.myRoleIndex : state.myRoleIndex;
+    const viewIdx = state.myRoleIndex;
     const clueText = clues[viewIdx] || clues[0] || "팀원들과 단서를 공유하세요.";
-    document.getElementById("clueRoleLabel").textContent = `${roleLabel(viewIdx)} 단서`;
+    document.getElementById("clueRoleLabel").textContent = `${roleLabel(
+      viewIdx
+    )} 단서`;
     document.getElementById("clueText").textContent = clueText;
   }
 
@@ -632,7 +1194,11 @@
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "bold 14px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("손가락이나 마우스로 문질러 먼지를 닦아내세요", canvas.width / 2, canvas.height / 2 + 5);
+    ctx.fillText(
+      "손가락이나 마우스로 문질러 먼지를 닦아내세요",
+      canvas.width / 2,
+      canvas.height / 2 + 5
+    );
 
     let drawing = false;
     function scratch(x, y) {
@@ -650,19 +1216,48 @@
         y: ((clientY - rect.top) / rect.height) * canvas.height
       };
     }
-    canvas.addEventListener("mousedown", (e) => { drawing = true; const p = getPos(e); scratch(p.x, p.y); });
-    canvas.addEventListener("mousemove", (e) => { if (!drawing) return; const p = getPos(e); scratch(p.x, p.y); });
-    window.addEventListener("mouseup", () => { drawing = false; });
-    canvas.addEventListener("touchstart", (e) => { drawing = true; const p = getPos(e); scratch(p.x, p.y); }, { passive: true });
-    canvas.addEventListener("touchmove", (e) => { if (!drawing) return; const p = getPos(e); scratch(p.x, p.y); }, { passive: true });
-    canvas.addEventListener("touchend", () => { drawing = false; });
+    canvas.addEventListener("mousedown", (e) => {
+      drawing = true;
+      const p = getPos(e);
+      scratch(p.x, p.y);
+    });
+    canvas.addEventListener("mousemove", (e) => {
+      if (!drawing) return;
+      const p = getPos(e);
+      scratch(p.x, p.y);
+    });
+    window.addEventListener("mouseup", () => {
+      drawing = false;
+    });
+    canvas.addEventListener(
+      "touchstart",
+      (e) => {
+        drawing = true;
+        const p = getPos(e);
+        scratch(p.x, p.y);
+      },
+      { passive: true }
+    );
+    canvas.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!drawing) return;
+        const p = getPos(e);
+        scratch(p.x, p.y);
+      },
+      { passive: true }
+    );
+    canvas.addEventListener("touchend", () => {
+      drawing = false;
+    });
   }
 
   function showFeedback(msg, isSuccess) {
     const toast = document.getElementById("feedbackToast");
     if (!toast) return;
     toast.textContent = msg;
-    toast.className = "feedback-toast " + (isSuccess ? "feedback-success" : "feedback-error");
+    toast.className =
+      "feedback-toast " + (isSuccess ? "feedback-success" : "feedback-error");
     toast.style.display = "block";
   }
 
@@ -683,11 +1278,15 @@
       clearInterval(state.firebasePollId);
       state.firebasePollId = null;
     }
+    if (state.metaPollId) {
+      clearInterval(state.metaPollId);
+      state.metaPollId = null;
+    }
 
     document.getElementById("playView").classList.add("hidden");
     document.getElementById("resultView").classList.remove("hidden");
 
-    const totalSec = (data.timeLimitMinutes || 20) * 60;
+    const totalSec = state.timeLimitSec;
     const elapsed = Math.max(1, totalSec - state.timeLeft);
     const elapsedStr = `${Math.floor(elapsed / 60)}분 ${elapsed % 60}초`;
     const bestBadgeEl = document.getElementById("resultBestBadge");
@@ -696,7 +1295,11 @@
     if (isSuccess) {
       document.getElementById("resultIcon").textContent = "🏆";
       document.getElementById("resultTitle").textContent = `[${data.title}] 탈출 성공!`;
-      document.getElementById("resultDesc").textContent = `${state.nickname} 참가자(${state.mode === "team" ? "팀 코드: " + state.roomCode : "개인 기록전"})가 모든 관문을 통과했습니다.`;
+      document.getElementById("resultDesc").textContent = `${
+        state.nickname
+      } 참가자(${
+        state.mode === "team" ? "팀 코드: " + state.roomCode : "개인 기록전"
+      })가 모든 관문을 통과했습니다.`;
       document.getElementById("resultRecord").textContent = `클리어 소요 시간: ${elapsedStr}`;
 
       if (state.mode === "solo") {
@@ -709,8 +1312,11 @@
     } else {
       document.getElementById("resultIcon").textContent = "⏰";
       document.getElementById("resultTitle").textContent = "제한 시간 초과!";
-      document.getElementById("resultDesc").textContent = "제한 시간 내에 모든 단계를 완료하지 못했습니다. 팀원과 단서를 다시 조합해보세요.";
-      document.getElementById("resultRecord").textContent = `도달 단계: ${state.currentStep + 1} / ${data.steps.length} 단계`;
+      document.getElementById("resultDesc").textContent =
+        "제한 시간 내에 모든 단계를 완료하지 못했습니다. 팀원과 단서를 다시 조합해보세요.";
+      document.getElementById("resultRecord").textContent = `도달 단계: ${
+        state.currentStep + 1
+      } / ${data.steps.length} 단계`;
     }
   }
 
@@ -723,10 +1329,16 @@
       }
       const isTeam = mode === "team";
       document.getElementById("tabTeam").classList.toggle("active", isTeam);
-      document.getElementById("tabTeam").setAttribute("aria-selected", String(isTeam));
+      document
+        .getElementById("tabTeam")
+        .setAttribute("aria-selected", String(isTeam));
       document.getElementById("tabSolo").classList.toggle("active", !isTeam);
-      document.getElementById("tabSolo").setAttribute("aria-selected", String(!isTeam));
-      document.getElementById("teamSetupBox").classList.toggle("hidden", !isTeam);
+      document
+        .getElementById("tabSolo")
+        .setAttribute("aria-selected", String(!isTeam));
+      document
+        .getElementById("teamSetupBox")
+        .classList.toggle("hidden", !isTeam);
       if (!document.getElementById("playView").classList.contains("hidden")) {
         renderStep();
       }
@@ -746,7 +1358,9 @@
       writeLocalRoom(state.roomCode, {
         code: state.roomCode,
         createdAt: Date.now(),
-        players: state.players
+        players: state.players,
+        started: false,
+        startTimestamp: null
       });
 
       document.getElementById("joinCodeBox").classList.add("hidden");
@@ -770,7 +1384,9 @@
         }
         return;
       }
-      const rawCode = (opts && opts.codeOverride) || document.getElementById("joinCodeInput").value.trim();
+      const rawCode =
+        (opts && opts.codeOverride) ||
+        document.getElementById("joinCodeInput").value.trim();
       const code = String(rawCode).trim();
       if (!/^\d{4}$/.test(code)) {
         if (!silentMissingName) {
@@ -780,12 +1396,17 @@
       }
 
       const existingRoom = readLocalRoom(code);
-      let roomPlayers = existingRoom && Array.isArray(existingRoom.players) ? [...existingRoom.players] : [];
+      let roomPlayers =
+        existingRoom && Array.isArray(existingRoom.players)
+          ? [...existingRoom.players]
+          : [];
 
       if (state.firebaseUrl) {
         const remote = await dbFetchPlayers(code);
         if (remote === null && !existingRoom) {
-          alert("방 정보를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해주세요.");
+          alert(
+            "방 정보를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해주세요."
+          );
           return;
         }
         if (remote && remote.length) {
@@ -806,11 +1427,15 @@
           }
           roomPlayers = list.slice(0, 5).map((p) => ({ name: p.name }));
         } else if (!existingRoom) {
-          alert("존재하지 않거나 만료된 방 코드입니다. 코드를 다시 확인해주세요.");
+          alert(
+            "존재하지 않거나 만료된 방 코드입니다. 코드를 다시 확인해주세요."
+          );
           return;
         }
       } else if (!existingRoom) {
-        alert("존재하지 않거나 만료된 방 코드입니다. 같은 브라우저에서 만든 방 코드만 입장할 수 있습니다.");
+        alert(
+          "존재하지 않거나 만료된 방 코드입니다. 같은 브라우저에서 만든 방 코드만 입장할 수 있습니다."
+        );
         return;
       }
 
@@ -833,7 +1458,9 @@
       writeLocalRoom(code, {
         code,
         createdAt: existingRoom ? existingRoom.createdAt : Date.now(),
-        players: state.players
+        players: state.players,
+        started: existingRoom ? Boolean(existingRoom.started) : false,
+        startTimestamp: existingRoom ? existingRoom.startTimestamp || null : null
       });
 
       const joinBoxEl = document.getElementById("joinCodeBox");
@@ -843,7 +1470,12 @@
       updateRoomQr(state.roomCode);
       renderSlots();
       setupSyncChannel(state.roomCode);
-      sendRemoteEvent({ type: "JOIN", name });
+      await sendRemoteEvent({ type: "JOIN", name });
+
+      const meta = await fetchRoomStartMeta(code);
+      if (meta && meta.started) {
+        beginPlaySession(meta.startTimestamp);
+      }
     },
     addBotPlayer() {
       if (!state.roomCode) {
@@ -852,14 +1484,19 @@
       }
       if (state.players.length >= 5) return;
       const botNames = ["김용접", "이전기", "박기계", "최조선"];
-      const nextName = botNames[state.players.length - 1] || "팀원" + (state.players.length + 1);
+      const nextName =
+        botNames[state.players.length - 1] ||
+        "팀원" + (state.players.length + 1);
       state.players.push({ name: nextName });
-      writeLocalRoom(state.roomCode, { code: state.roomCode, players: state.players });
+      writeLocalRoom(state.roomCode, {
+        code: state.roomCode,
+        players: state.players
+      });
       renderSlots();
       if (state.firebaseUrl) dbAddPlayer(state.roomCode, nextName);
     },
-    startGame() {
-      if (state.isFinished) return;
+    async startGame() {
+      if (state.isFinished || state.gameStarted) return;
       const nameInput = document.getElementById("playerNameInput").value.trim();
       if (!nameInput) {
         alert("참가자 이름을 먼저 입력해주세요!");
@@ -872,38 +1509,18 @@
         this.createRoom();
       }
 
-      if (state.firebaseUrl && state.mode === "team" && state.roomCode) {
-        startFirebasePolling();
+      if (state.mode === "team" && state.roomCode) {
+        const startTs = Date.now();
+        await writeRoomStartMeta(state.roomCode, startTs);
+        await sendRemoteEvent({
+          type: "START_GAME",
+          startTimestamp: startTs,
+          by: state.nickname
+        });
+        beginPlaySession(startTs);
+      } else {
+        beginPlaySession(Date.now());
       }
-
-      document.getElementById("entranceView").classList.add("hidden");
-      document.getElementById("playView").classList.remove("hidden");
-
-      document.getElementById("hudRoomInfo").textContent =
-        state.mode === "team"
-          ? `팀전 [${state.roomCode}] · ${roleLabel(state.myRoleIndex)}`
-          : `개인 기록전 · ${state.nickname}`;
-
-      addChatMessage(
-        "시스템",
-        state.mode === "team"
-          ? `[${data.title}] 시작! 내 배정 역할(${roleLabel(state.myRoleIndex)}) 단서를 팀원들과 공유하세요.`
-          : `[${data.title}] 개인 기록전 시작! 최단 클리어 타임에 도전하세요.`
-      );
-      renderStep();
-
-      state.timerId = setInterval(() => {
-        if (state.isFinished) return;
-        state.timeLeft--;
-        const timerEl = document.getElementById("hudTimer");
-        if (timerEl) {
-          timerEl.textContent = formatTime(state.timeLeft);
-          timerEl.classList.toggle("danger", state.timeLeft <= 60);
-        }
-        if (state.timeLeft <= 0) {
-          finishGame(false);
-        }
-      }, 1000);
     },
     switchRole(idx) {
       if (state.mode === "team" && idx !== state.myRoleIndex) {
@@ -917,7 +1534,8 @@
     pressKey(k) {
       if (state.isSubmitting || state.isFinished) return;
       if (k === "C") state.keypadInput = "";
-      else if (k === "←") state.keypadInput = state.keypadInput.slice(0, -1);
+      else if (k === "←")
+        state.keypadInput = state.keypadInput.slice(0, -1);
       else if (state.keypadInput.length < 6) state.keypadInput += k;
 
       const displayEl = document.getElementById("keypadDisplay");
@@ -935,7 +1553,9 @@
     removeWord(pos) {
       if (state.isSubmitting || state.isFinished) return;
       const removed = state.selectedWords.splice(pos, 1)[0];
-      const chip = document.querySelector(`#wordBank .word-chip[data-idx="${removed.idx}"]`);
+      const chip = document.querySelector(
+        `#wordBank .word-chip[data-idx="${removed.idx}"]`
+      );
       if (chip) {
         chip.disabled = false;
         chip.style.opacity = "1";
@@ -955,7 +1575,9 @@
       const btn = document.getElementById(`sw_${idx}`);
       btn.classList.toggle("on", state.switches[idx]);
       btn.setAttribute("aria-pressed", String(state.switches[idx]));
-      btn.querySelector("span").textContent = state.switches[idx] ? "ON" : "OFF";
+      btn.querySelector("span").textContent = state.switches[idx]
+        ? "ON"
+        : "OFF";
     },
     sendChat() {
       if (state.isFinished) return;
@@ -978,15 +1600,20 @@
         isCorrect = state.keypadInput === String(step.answer);
       } else if (step.type === "sentence") {
         const userSentence = state.selectedWords.map((w) => w.word).join(" ");
-        isCorrect = userSentence.replace(/\s+/g, "") === String(step.answer).replace(/\s+/g, "");
+        isCorrect =
+          userSentence.replace(/\s+/g, "") ===
+          String(step.answer).replace(/\s+/g, "");
       } else if (step.type === "choice") {
         isCorrect = state.selectedChoice === step.answerIndex;
       } else if (step.type === "switches") {
-        isCorrect = JSON.stringify(state.switches) === JSON.stringify(step.answer);
+        isCorrect =
+          JSON.stringify(state.switches) === JSON.stringify(step.answer);
       } else if (step.type === "scratch") {
         const inputEl = document.getElementById("scratchAnswerInput");
         const val = inputEl ? inputEl.value.trim() : "";
-        isCorrect = val.replace(/\s+/g, "").toUpperCase() === String(step.answer).replace(/\s+/g, "").toUpperCase();
+        isCorrect =
+          val.replace(/\s+/g, "").toUpperCase() ===
+          String(step.answer).replace(/\s+/g, "").toUpperCase();
       }
 
       if (isCorrect) {
@@ -1024,7 +1651,9 @@
     box.innerHTML = state.selectedWords
       .map(
         (item, idx) =>
-          `<button type="button" class="word-chip" onclick="EscapeEngine.removeWord(${idx})">${escapeTextForDisplay(item.word)} ✕</button>`
+          `<button type="button" class="word-chip" onclick="EscapeEngine.removeWord(${idx})">${escapeTextForDisplay(
+            item.word
+          )} ✕</button>`
       )
       .join("");
   }
