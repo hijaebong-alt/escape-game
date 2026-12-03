@@ -132,6 +132,64 @@
     }
   }
 
+  /* ===== 팀 참가자 명단을 DB에 저장해 기기 간 역할(P1~P5) 배정을 맞춘다 ===== */
+  function dbPlayersUrl(code, key) {
+    const base = normalizeFirebaseUrl(state.firebaseUrl);
+    const root = `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(code)}/players`;
+    return key ? `${root}/${encodeURIComponent(key)}.json` : `${root}.json`;
+  }
+
+  // 반환: 접속 순서대로 정렬된 [{name,key,ts}] / 통신 실패 시 null
+  async function dbFetchPlayers(code) {
+    if (!state.firebaseUrl) return null;
+    try {
+      const res = await fetch(dbPlayersUrl(code));
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (!json || typeof json !== "object") return [];
+      const list = Object.keys(json)
+        .map((k) => ({ key: k, name: json[k] && json[k].name, ts: (json[k] && json[k].ts) || 0 }))
+        .filter((p) => p.name)
+        .sort((a, b) => (a.ts - b.ts) || (a.key < b.key ? -1 : 1));
+      const seen = {};
+      return list.filter((p) => (seen[p.name] ? false : (seen[p.name] = true)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function dbAddPlayer(code, name) {
+    if (!state.firebaseUrl) return null;
+    try {
+      const res = await fetch(dbPlayersUrl(code), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, ts: Date.now() })
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json && json.name ? json.name : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function dbRemovePlayer(code, key) {
+    if (!state.firebaseUrl || !key) return;
+    try { await fetch(dbPlayersUrl(code, key), { method: "DELETE" }); } catch (_) {}
+  }
+
+  async function syncPlayersFromDb() {
+    if (!state.firebaseUrl || !state.roomCode) return;
+    const list = await dbFetchPlayers(state.roomCode);
+    if (!list || !list.length) return;
+    state.players = list.slice(0, 5).map((p) => ({ name: p.name }));
+    const idx = state.players.findIndex((p) => p.name === state.nickname);
+    if (idx >= 0) state.myRoleIndex = idx;
+    writeLocalRoom(state.roomCode, { code: state.roomCode, players: state.players });
+    renderSlots();
+  }
+
   function handleIncomingEvent(msg) {
     if (!msg || !msg.id || state.seenRemoteEvents[msg.id] || state.isFinished) return;
     state.seenRemoteEvents[msg.id] = true;
@@ -144,6 +202,7 @@
         currentRoom.players = state.players;
         writeLocalRoom(state.roomCode, currentRoom);
       }
+      if (state.firebaseUrl) syncPlayersFromDb();
     } else if (msg.type === "CHAT") {
       addChatMessage(msg.sender || "팀원", msg.text || "");
     } else if (msg.type === "SYNC_STEP") {
@@ -629,11 +688,12 @@
       document.getElementById("displayRoomCode").textContent = state.roomCode;
       renderSlots();
       setupSyncChannel(state.roomCode);
+      if (state.firebaseUrl) dbAddPlayer(state.roomCode, name);
     },
     toggleJoinInput() {
       document.getElementById("joinCodeBox").classList.toggle("hidden");
     },
-    joinRoom() {
+    async joinRoom() {
       const name = document.getElementById("playerNameInput").value.trim();
       if (!name) {
         alert("참가자 이름을 먼저 입력해주세요!");
@@ -647,25 +707,51 @@
       }
 
       const existingRoom = readLocalRoom(code);
-      const hasFbUrl = !!state.firebaseUrl;
+      let roomPlayers = existingRoom && Array.isArray(existingRoom.players) ? [...existingRoom.players] : [];
 
-      if (!existingRoom && !hasFbUrl) {
-        alert("존재하지 않거나 만료된 방 코드입니다. 코드를 다시 확인해주세요.");
+      if (state.firebaseUrl) {
+        const remote = await dbFetchPlayers(code);
+        if (remote === null && !existingRoom) {
+          alert("방 정보를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해주세요.");
+          return;
+        }
+        if (remote && remote.length) {
+          let list = remote;
+          if (!list.some((p) => p.name === name)) {
+            if (list.length >= 5) {
+              alert("해당 팀은 이미 최대 인원(5명)이 가득 찼습니다.");
+              return;
+            }
+            const key = await dbAddPlayer(code, name);
+            const after = await dbFetchPlayers(code);
+            if (after && after.length) list = after;
+            if (list.findIndex((p) => p.name === name) >= 5) {
+              await dbRemovePlayer(code, key);
+              alert("해당 팀은 이미 최대 인원(5명)이 가득 찼습니다.");
+              return;
+            }
+          }
+          roomPlayers = list.slice(0, 5).map((p) => ({ name: p.name }));
+        } else if (!existingRoom) {
+          alert("존재하지 않거나 만료된 방 코드입니다. 코드를 다시 확인해주세요.");
+          return;
+        }
+      } else if (!existingRoom) {
+        alert("존재하지 않거나 만료된 방 코드입니다. 같은 브라우저에서 만든 방 코드만 입장할 수 있습니다.");
         return;
       }
 
       state.nickname = name;
       state.roomCode = code;
-      const roomPlayers = existingRoom && Array.isArray(existingRoom.players) ? [...existingRoom.players] : [];
-      if (roomPlayers.length >= 5) {
-        alert("해당 팀은 이미 최대 인원(5명)이 가득 찼습니다.");
-        return;
-      }
 
       const existingIdx = roomPlayers.findIndex((p) => p.name === name);
       if (existingIdx >= 0) {
         state.myRoleIndex = Math.min(4, existingIdx);
       } else {
+        if (roomPlayers.length >= 5) {
+          alert("해당 팀은 이미 최대 인원(5명)이 가득 찼습니다.");
+          return;
+        }
         roomPlayers.push({ name });
         state.myRoleIndex = Math.min(4, roomPlayers.length - 1);
       }
@@ -694,6 +780,7 @@
       state.players.push({ name: nextName });
       writeLocalRoom(state.roomCode, { code: state.roomCode, players: state.players });
       renderSlots();
+      if (state.firebaseUrl) dbAddPlayer(state.roomCode, nextName);
     },
     startGame() {
       if (state.isFinished) return;
