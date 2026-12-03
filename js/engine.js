@@ -1,6 +1,5 @@
 /**
- * 거제공고 온라인 방탈출 공통 게임 엔진 v2.1 (js/engine.js)
- * - js/firebase-config.js에 설정된 defaultDatabaseUrl을 항상 기본 DB로 사용합니다.
+ * 거제공고 온라인 방탈출 공통 게임 엔진 v2 (js/engine.js)
  */
 (function () {
   const data = window.GAME_DATA;
@@ -19,27 +18,9 @@
 
   const STORAGE_ROOM_PREFIX = "geoje_escape_room_v2_";
   const STORAGE_RECORD_PREFIX = "geoje_escape_best_v2_";
-  const STORAGE_FIREBASE_URL = "geoje_escape_firebase_rtdb_url";
-
-  function normalizeFirebaseUrl(url) {
-    if (!url) return "";
-    return String(url).trim().replace(/\/+$/, "");
-  }
-
-  function getConfiguredDatabaseUrl() {
-    const cfg = window.ESCAPE_DB_CONFIG || {};
-    const fixedUrl = normalizeFirebaseUrl(cfg.defaultDatabaseUrl || "");
-    if (fixedUrl) return fixedUrl;
-
-    if (cfg.allowCustomUrlOverride) {
-      try {
-        return normalizeFirebaseUrl(localStorage.getItem(STORAGE_FIREBASE_URL) || "");
-      } catch (_) {
-        return "";
-      }
-    }
-    return "";
-  }
+  // ★ Firebase Realtime Database 주소를 여기에 한 번만 입력하세요. 입력하면 모든 기기에서 자동 연결됩니다.
+  //   예: "https://내프로젝트-default-rtdb.firebaseio.com"  (비워 두면 같은 기기·브라우저 탭 동기화만 사용)
+  const DEFAULT_DATABASE_URL = "https://geoje-escape-game-default-rtdb.asia-southeast1.firebasedatabase.app";
 
   let state = {
     mode: "team",
@@ -58,9 +39,8 @@
     selectedChoice: null,
     switches: [false, false, false, false],
     channel: null,
-    firebaseUrl: getConfiguredDatabaseUrl(),
+    firebaseUrl: normalizeFirebaseUrl(DEFAULT_DATABASE_URL),
     firebasePollId: null,
-    roomPollId: null,
     seenRemoteEvents: {}
   };
 
@@ -120,58 +100,9 @@
     } catch (_) {}
   }
 
-  function getRoomDbPath(code) {
-    const base = normalizeFirebaseUrl(state.firebaseUrl);
-    return `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(code)}.json`;
-  }
-
-  function getEventsDbPath(code) {
-    const base = normalizeFirebaseUrl(state.firebaseUrl);
-    return `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(code)}/events.json`;
-  }
-
-  async function fetchRemoteRoom(code) {
-    if (!state.firebaseUrl || !code) return null;
-    try {
-      const res = await fetch(getRoomDbPath(code));
-      if (!res.ok) return null;
-      const json = await res.json();
-      if (!json || typeof json !== "object") return null;
-      return json;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  async function saveRemoteRoom(code, roomObj) {
-    if (!state.firebaseUrl || !code) return false;
-    try {
-      const res = await fetch(getRoomDbPath(code), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(roomObj)
-      });
-      return res.ok;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  async function saveSoloRecordToDb(elapsedSec, nickname) {
-    if (!state.firebaseUrl) return;
-    const base = normalizeFirebaseUrl(state.firebaseUrl);
-    const path = `${base}/records/${encodeURIComponent(data.id)}.json`;
-    try {
-      await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nickname,
-          elapsedSec,
-          createdAt: new Date().toISOString()
-        })
-      });
-    } catch (_) {}
+  function normalizeFirebaseUrl(url) {
+    if (!url) return "";
+    return url.trim().replace(/\/+$/, "");
   }
 
   async function sendRemoteEvent(eventObj) {
@@ -189,8 +120,10 @@
     }
 
     if (state.firebaseUrl && state.roomCode) {
+      const base = normalizeFirebaseUrl(state.firebaseUrl);
+      const path = `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(state.roomCode)}/events.json`;
       try {
-        await fetch(getEventsDbPath(state.roomCode), {
+        await fetch(path, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
@@ -235,7 +168,9 @@
     if (state.firebasePollId) clearInterval(state.firebasePollId);
     if (!state.firebaseUrl || !state.roomCode) return;
 
-    const path = getEventsDbPath(state.roomCode);
+    const base = normalizeFirebaseUrl(state.firebaseUrl);
+    const path = `${base}/rooms/${encodeURIComponent(data.id)}/${encodeURIComponent(state.roomCode)}/events.json`;
+
     state.firebasePollId = setInterval(async () => {
       if (state.isFinished) return;
       try {
@@ -266,10 +201,6 @@
   }
 
   function initLobbyUI() {
-    state.firebaseUrl = getConfiguredDatabaseUrl();
-    const cfg = window.ESCAPE_DB_CONFIG || {};
-    const isDbConnected = Boolean(state.firebaseUrl);
-
     const badgeClass =
       data.genre === "공포"
         ? "badge-horror"
@@ -281,19 +212,6 @@
     const bestText = best
       ? `🏅 내 개인 최단 기록: ${formatTime(best.elapsedSec)} (${best.nickname})`
       : "🏅 아직 개인 기록전 클리어 기록이 없습니다.";
-
-    const dbBadgeHtml = isDbConnected
-      ? `<div class="db-status-pill db-status-connected">🟢 Firebase DB 상시 연결됨 (별도 URL 입력 불필요)</div>`
-      : `<div class="db-status-pill db-status-unconfigured">🟡 기본 DB 미설정 (js/firebase-config.js에 defaultDatabaseUrl을 설정하면 항상 연결됩니다)</div>`;
-
-    const overrideFieldHtml = cfg.allowCustomUrlOverride
-      ? `
-        <div class="input-group" style="margin-top:14px;">
-          <label for="firebaseUrlInput">실시간 DB URL (임시 재정의용)</label>
-          <input type="url" id="firebaseUrlInput" class="text-input" value="${escapeTextForDisplay(state.firebaseUrl)}" placeholder="https://xxxx-default-rtdb.firebaseio.com" style="font-size:0.88rem; padding:10px 12px;" />
-        </div>
-      `
-      : "";
 
     const app = document.getElementById("gameApp");
     app.innerHTML = `
@@ -312,7 +230,6 @@
 
         <div class="panel">
           <h2>참가자 등록 및 입장 방식</h2>
-          ${dbBadgeHtml}
           <div class="input-group">
             <label for="playerNameInput">참가자 이름 (예: 2학년 1반 홍길동)</label>
             <input type="text" id="playerNameInput" class="text-input" placeholder="이름 또는 닉네임을 입력하세요" maxlength="16" />
@@ -342,7 +259,7 @@
                 <input type="text" id="joinCodeInput" class="text-input" placeholder="예: A7K9P2" maxlength="6" style="text-transform:uppercase;" />
                 <button type="button" class="btn btn-primary" onclick="EscapeEngine.joinRoom()">코드 확인 및 참여</button>
               </div>
-              <div class="helper-note">방장이 만든 유효한 6자리 코드를 입력하면 연결된 DB를 통해 입장합니다.</div>
+              <div class="helper-note">방장이 만든 유효한 6자리 코드를 입력해야 입장할 수 있습니다.</div>
             </div>
 
             <div id="waitingRoomBox" class="hidden" style="background:#0f141f; padding:14px; border-radius:12px; border:1px solid #2a3447; margin-top:10px;">
@@ -357,7 +274,6 @@
               </div>
             </div>
 
-            ${overrideFieldHtml}
           </div>
 
           <button type="button" class="btn btn-primary btn-full" style="margin-top:12px; font-size:1.05rem;" onclick="EscapeEngine.startGame()">
@@ -671,7 +587,6 @@
         bestBadgeEl.textContent = isNewBest
           ? `🎉 새로운 개인 최단 기록 달성! (${formatTime(elapsed)})`
           : `🏅 역대 개인 최단 기록: ${formatTime(best.elapsedSec)} (${best.nickname})`;
-        saveSoloRecordToDb(elapsed, state.nickname);
       }
     } else {
       document.getElementById("resultIcon").textContent = "⏰";
@@ -679,20 +594,6 @@
       document.getElementById("resultDesc").textContent = "제한 시간 내에 모든 단계를 완료하지 못했습니다. 팀원과 단서를 다시 조합해보세요.";
       document.getElementById("resultRecord").textContent = `도달 단계: ${state.currentStep + 1} / ${data.steps.length} 단계`;
     }
-  }
-
-  function resolveActiveDbUrl() {
-    const cfg = window.ESCAPE_DB_CONFIG || {};
-    const fixedUrl = normalizeFirebaseUrl(cfg.defaultDatabaseUrl || "");
-    if (fixedUrl) return fixedUrl;
-
-    const fbInput = document.getElementById("firebaseUrlInput");
-    if (cfg.allowCustomUrlOverride && fbInput && fbInput.value.trim()) {
-      const custom = normalizeFirebaseUrl(fbInput.value);
-      try { localStorage.setItem(STORAGE_FIREBASE_URL, custom); } catch (_) {}
-      return custom;
-    }
-    return "";
   }
 
   window.EscapeEngine = {
@@ -705,26 +606,23 @@
       document.getElementById("tabSolo").setAttribute("aria-selected", String(!isTeam));
       document.getElementById("teamSetupBox").classList.toggle("hidden", !isTeam);
     },
-    async createRoom() {
+    createRoom() {
       const name = document.getElementById("playerNameInput").value.trim();
       if (!name) {
         alert("참가자 이름을 먼저 입력해주세요!");
         document.getElementById("playerNameInput").focus();
         return;
       }
-      state.firebaseUrl = resolveActiveDbUrl();
       state.nickname = name;
       state.roomCode = generateRoomCode();
       state.players = [{ name }];
       state.myRoleIndex = 0;
 
-      const roomObj = {
+      writeLocalRoom(state.roomCode, {
         code: state.roomCode,
         createdAt: Date.now(),
         players: state.players
-      };
-      writeLocalRoom(state.roomCode, roomObj);
-      await saveRemoteRoom(state.roomCode, roomObj);
+      });
 
       document.getElementById("joinCodeBox").classList.add("hidden");
       document.getElementById("waitingRoomBox").classList.remove("hidden");
@@ -735,7 +633,7 @@
     toggleJoinInput() {
       document.getElementById("joinCodeBox").classList.toggle("hidden");
     },
-    async joinRoom() {
+    joinRoom() {
       const name = document.getElementById("playerNameInput").value.trim();
       if (!name) {
         alert("참가자 이름을 먼저 입력해주세요!");
@@ -748,19 +646,17 @@
         return;
       }
 
-      state.firebaseUrl = resolveActiveDbUrl();
-      const remoteRoom = await fetchRemoteRoom(code);
-      const localRoom = readLocalRoom(code);
-      const existingRoom = remoteRoom || localRoom;
+      const existingRoom = readLocalRoom(code);
+      const hasFbUrl = !!state.firebaseUrl;
 
-      if (!existingRoom) {
-        alert("존재하지 않거나 만료된 방 코드입니다. 방장이 만든 유효한 6자리 코드를 확인하거나 Firebase DB 설정을 확인해주세요.");
+      if (!existingRoom && !hasFbUrl) {
+        alert("존재하지 않거나 만료된 방 코드입니다. 코드를 다시 확인해주세요.");
         return;
       }
 
       state.nickname = name;
       state.roomCode = code;
-      const roomPlayers = Array.isArray(existingRoom.players) ? [...existingRoom.players] : [];
+      const roomPlayers = existingRoom && Array.isArray(existingRoom.players) ? [...existingRoom.players] : [];
       if (roomPlayers.length >= 5) {
         alert("해당 팀은 이미 최대 인원(5명)이 가득 찼습니다.");
         return;
@@ -775,21 +671,19 @@
       }
 
       state.players = roomPlayers;
-      const updatedRoom = {
+      writeLocalRoom(code, {
         code,
-        createdAt: existingRoom.createdAt || Date.now(),
+        createdAt: existingRoom ? existingRoom.createdAt : Date.now(),
         players: state.players
-      };
-      writeLocalRoom(code, updatedRoom);
-      await saveRemoteRoom(code, updatedRoom);
+      });
 
       document.getElementById("waitingRoomBox").classList.remove("hidden");
       document.getElementById("displayRoomCode").textContent = state.roomCode;
       renderSlots();
       setupSyncChannel(state.roomCode);
-      await sendRemoteEvent({ type: "JOIN", name });
+      sendRemoteEvent({ type: "JOIN", name });
     },
-    async addBotPlayer() {
+    addBotPlayer() {
       if (!state.roomCode) {
         alert("먼저 '새 팀 방 만들기'를 눌러 방 코드를 생성하세요.");
         return;
@@ -798,12 +692,10 @@
       const botNames = ["김용접", "이전기", "박기계", "최조선"];
       const nextName = botNames[state.players.length - 1] || "팀원" + (state.players.length + 1);
       state.players.push({ name: nextName });
-      const roomObj = { code: state.roomCode, players: state.players };
-      writeLocalRoom(state.roomCode, roomObj);
-      await saveRemoteRoom(state.roomCode, roomObj);
+      writeLocalRoom(state.roomCode, { code: state.roomCode, players: state.players });
       renderSlots();
     },
-    async startGame() {
+    startGame() {
       if (state.isFinished) return;
       const nameInput = document.getElementById("playerNameInput").value.trim();
       if (!nameInput) {
@@ -812,12 +704,13 @@
         return;
       }
       state.nickname = nameInput;
-      state.firebaseUrl = resolveActiveDbUrl();
 
       if (state.mode === "team" && !state.roomCode) {
-        await this.createRoom();
-      } else if (state.mode === "team" && state.roomCode && state.firebaseUrl) {
-        setupSyncChannel(state.roomCode);
+        this.createRoom();
+      }
+
+      if (state.firebaseUrl && state.mode === "team" && state.roomCode) {
+        startFirebasePolling();
       }
 
       document.getElementById("entranceView").classList.add("hidden");
