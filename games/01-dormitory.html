@@ -137,6 +137,30 @@
 };
   </script>
   <script src="../js/firebase-config.js"></script>
+  <script>
+  /* '기본 DB 미설정' 안내 문구 숨김 */
+  (function () {
+    var KEY = '기본 DB 미설정';
+    function sweep() {
+      var els = document.body.querySelectorAll('*');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el.children.length === 0 && el.textContent.indexOf(KEY) !== -1) {
+          var t = el, txt = el.textContent.trim();
+          while (t.parentElement && t.parentElement !== document.body &&
+                 t.parentElement.id !== 'gameApp' &&
+                 t.parentElement.textContent.replace(/\s+/g, '').length <= txt.replace(/\s+/g, '').length + 2) {
+            t = t.parentElement;
+          }
+          t.style.display = 'none';
+        }
+      }
+    }
+    new MutationObserver(sweep).observe(document.body, { childList: true, subtree: true, characterData: true });
+    document.addEventListener('DOMContentLoaded', sweep);
+    sweep();
+  })();
+  </script>
   <script src="../js/engine.js"></script>
 </body>
 </html>
