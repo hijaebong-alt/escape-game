@@ -8,13 +8,16 @@
     return;
   }
 
-  const ROLES = [
-    "P1 (팀장/기록관)",
-    "P2 (설계/도면)",
-    "P3 (전기/계측)",
-    "P4 (기계/장비)",
-    "P5 (보안/추리)"
-  ];
+  const ROLE_TITLES = ["팀장", "공고1", "공고2", "공고3", "공고4"];
+
+  // 역할 표시: 팀전은 P1(팀장/참가자명) 형태, 개인 기록전은 P1(팀장) 형태
+  function roleLabel(idx) {
+    const title = ROLE_TITLES[idx] || ROLE_TITLES[0];
+    if (state.mode === "solo") return `P${idx + 1}(${title})`;
+    const p = state.players[idx];
+    const who = p && p.name ? p.name : (idx === state.myRoleIndex && state.nickname ? state.nickname : "대기중");
+    return `P${idx + 1}(${title}/${who})`;
+  }
 
   const STORAGE_ROOM_PREFIX = "geoje_escape_room_v2_";
   const STORAGE_RECORD_PREFIX = "geoje_escape_best_v2_";
@@ -408,7 +411,7 @@
 
     const assignedEl = document.getElementById("myAssignedRoleText");
     if (assignedEl) {
-      assignedEl.textContent = `내 배정 역할: ${ROLES[state.myRoleIndex] || ROLES[0]}`;
+      assignedEl.textContent = `내 배정 역할: ${roleLabel(state.myRoleIndex)}`;
     }
   }
 
@@ -457,14 +460,14 @@
     const isSolo = state.mode === "solo";
     document.getElementById("roleGuideLabel").textContent = isSolo
       ? "📡 개인 모드 단말기 (P1~P5 모든 단서 시점 열람 가능)"
-      : `🔒 팀 협업 단말기 (내 배정 역할 ${ROLES[state.myRoleIndex]} 단서만 열람 가능)`;
+      : `🔒 팀 협업 단말기 (내 배정 역할 ${roleLabel(state.myRoleIndex)} 단서만 열람 가능)`;
 
     const switcher = document.getElementById("roleSwitcher");
-    switcher.innerHTML = ROLES.map((r, idx) => {
+    switcher.innerHTML = ROLE_TITLES.map((t, idx) => {
       const canView = isSolo || idx === state.myRoleIndex;
       const active = idx === state.myRoleIndex ? "active" : "";
       const lockedClass = canView ? "" : "locked";
-      const label = canView ? r : `🔒 P${idx + 1} (잠김)`;
+      const label = canView ? escapeTextForDisplay(roleLabel(idx)) : `🔒 P${idx + 1} (잠김)`;
       return `<button type="button" class="role-btn ${active} ${lockedClass}" ${canView ? "" : 'aria-disabled="true"'} onclick="EscapeEngine.switchRole(${idx})">${label}</button>`;
     }).join("");
 
@@ -560,7 +563,7 @@
     const clues = step.clues || [];
     const viewIdx = state.mode === "solo" ? state.myRoleIndex : state.myRoleIndex;
     const clueText = clues[viewIdx] || clues[0] || "팀원들과 단서를 공유하세요.";
-    document.getElementById("clueRoleLabel").textContent = `${ROLES[viewIdx]} 단서`;
+    document.getElementById("clueRoleLabel").textContent = `${roleLabel(viewIdx)} 단서`;
     document.getElementById("clueText").textContent = clueText;
   }
 
@@ -805,13 +808,13 @@
 
       document.getElementById("hudRoomInfo").textContent =
         state.mode === "team"
-          ? `팀전 [${state.roomCode}] · ${ROLES[state.myRoleIndex]} · ${state.nickname}`
+          ? `팀전 [${state.roomCode}] · ${roleLabel(state.myRoleIndex)}`
           : `개인 기록전 · ${state.nickname}`;
 
       addChatMessage(
         "시스템",
         state.mode === "team"
-          ? `[${data.title}] 시작! 내 배정 역할(${ROLES[state.myRoleIndex]}) 단서를 팀원들과 공유하세요.`
+          ? `[${data.title}] 시작! 내 배정 역할(${roleLabel(state.myRoleIndex)}) 단서를 팀원들과 공유하세요.`
           : `[${data.title}] 개인 기록전 시작! 최단 클리어 타임에 도전하세요.`
       );
       renderStep();
