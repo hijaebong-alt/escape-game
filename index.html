@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>거제공고 온라인 방탈출 - 테마 선택</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310b981'/%3E%3Cpath fill='%23052e16' d='M22 28v-6a10 10 0 0 1 20 0v6h4a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V32a4 4 0 0 1 4-4h4zm5 0h10v-6a5 5 0 0 0-10 0v6z'/%3E%3C/svg%3E" />
+  <title>거제공고 온라인 방탈출 v2 - 테마 선택</title>
   <link rel="stylesheet" href="css/common.css" />
 </head>
 <body>
@@ -15,19 +16,19 @@
   <main class="container">
     <section class="hero-banner">
       <h1>도전할 방탈출 테마를 선택하세요</h1>
-      <p>공포 · 드라마 · 추리 10개 테마 | 팀원들과 5인 협업 단서를 조합해 20분 내에 탈출하세요!</p>
+      <p>공포 · 드라마 · 추리 10개 테마 | 5인 협업 단서를 조합해 20분 내에 탈출하세요!</p>
     </section>
 
-    <div class="filter-bar">
-      <button type="button" class="filter-btn active" onclick="filterThemes('전체', this)">전체 (10)</button>
-      <button type="button" class="filter-btn" onclick="filterThemes('공포', this)">👻 공포 (3)</button>
-      <button type="button" class="filter-btn" onclick="filterThemes('드라마', this)">🎬 드라마 (4)</button>
-      <button type="button" class="filter-btn" onclick="filterThemes('추리', this)">🕵️ 추리 (3)</button>
+    <div class="filter-bar" role="group" aria-label="테마 장르 필터">
+      <button type="button" class="filter-btn active" aria-pressed="true" onclick="filterThemes('전체', this)">전체 (10)</button>
+      <button type="button" class="filter-btn" aria-pressed="false" onclick="filterThemes('공포', this)">👻 공포 (3)</button>
+      <button type="button" class="filter-btn" aria-pressed="false" onclick="filterThemes('드라마', this)">🎬 드라마 (4)</button>
+      <button type="button" class="filter-btn" aria-pressed="false" onclick="filterThemes('추리', this)">🕵️ 추리 (3)</button>
     </div>
 
     <section class="theme-grid" id="themeGrid">
       
-      <article class="theme-card" data-genre="공포">
+      <article class="theme-card" data-genre="공포" data-theme-id="01-dormitory">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 01</span>
@@ -37,6 +38,7 @@
           <p class="theme-desc">밤 12시 점호 후 폐쇄된 구관 4층 기숙사. 사감 선생님의 발소리를 피해 봉인된 비상구를 열어라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="01-dormitory">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★★☆</span>
             <span>7단계 · 20분</span>
@@ -45,16 +47,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="공포">
+      <article class="theme-card" data-genre="공포" data-theme-id="02-welding-hell">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 02</span>
             <span class="badge badge-horror">공포</span>
           </div>
           <h2 class="theme-title">무한지옥 용접실</h2>
-          <p class="theme-desc">꺼지지 않는 아크 불꽃과 붉게 달아오른 철판. 잘못된 용접 시편을 바로잡고 환기 셔터를 개방하라.</p>
+          <p class="theme-desc">꺼지지 않는 아크 불꽃과 달아오른 철판. 용접 공정 조건과 안전 절차를 맞춰 방화 셔터를 열어라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="02-welding-hell">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★★★</span>
             <span>7단계 · 20분</span>
@@ -63,16 +66,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="공포">
+      <article class="theme-card" data-genre="공포" data-theme-id="03-electric-torture">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 03</span>
             <span class="badge badge-horror">공포</span>
           </div>
           <h2 class="theme-title">여기가 전기과 고문실</h2>
-          <p class="theme-desc">22,900V 특고압 경고음이 울리는 심야 전기실습실. 시퀀스 회로를 복구해 잠긴 철문을 열어라.</p>
+          <p class="theme-desc">경고음이 울리는 심야 전기실습실. 전압·회로·절연 단서를 풀어 잠긴 전자석 문을 열어라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="03-electric-torture">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★★★</span>
             <span>7단계 · 20분</span>
@@ -81,16 +85,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="드라마">
+      <article class="theme-card" data-genre="드라마" data-theme-id="04-admission">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 04</span>
             <span class="badge badge-drama">드라마</span>
           </div>
           <h2 class="theme-title">입학은 공고</h2>
-          <p class="theme-desc">설레는 거제공고 신입생 첫날! 입학식 20분 전, 잃어버린 명찰과 실습복을 찾아 강당으로 향하라.</p>
+          <p class="theme-desc">설레는 거제공고 신입생 첫날! 선배들의 쪽지 단서를 모아 명찰과 사물함을 찾아 입학식에 향하라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="04-admission">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★☆☆☆</span>
             <span>7단계 · 20분</span>
@@ -99,16 +104,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="드라마">
+      <article class="theme-card" data-genre="드라마" data-theme-id="05-craftsman">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 05</span>
             <span class="badge badge-drama">드라마</span>
           </div>
           <h2 class="theme-title">기능사 취득</h2>
-          <p class="theme-desc">국가기술자격 실기시험 D-Day! 수험표와 지급 재료를 확인하고 제한시간 내 합격 작품을 완성하라.</p>
+          <p class="theme-desc">국가기술자격 실기시험 D-Day! 치수·안전·검수 단서를 맞춰 합격 작품을 제출하라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="05-craftsman">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★☆☆</span>
             <span>7단계 · 20분</span>
@@ -117,16 +123,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="드라마">
+      <article class="theme-card" data-genre="드라마" data-theme-id="06-welder-tomorrow">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 06</span>
             <span class="badge badge-drama">드라마</span>
           </div>
           <h2 class="theme-title">내일은 용접공</h2>
-          <p class="theme-desc">전국기능경기대회 전날 밤! 사라진 연습용 특급 시편과 지도교사의 비밀 노트를 찾아라.</p>
+          <p class="theme-desc">전국기능경기대회 전날 밤! 시편과 훈련 노트의 단서를 풀어 내일의 경기를 준비하라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="06-welder-tomorrow">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★★☆</span>
             <span>7단계 · 20분</span>
@@ -135,16 +142,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="드라마">
+      <article class="theme-card" data-genre="드라마" data-theme-id="07-employment">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 07</span>
             <span class="badge badge-drama">드라마</span>
           </div>
           <h2 class="theme-title">취업은 공고</h2>
-          <p class="theme-desc">최종 임원 면접 20분 전! 흩어진 포트폴리오와 자기소개서 핵심 키워드를 완성해 면접장에 입실하라.</p>
+          <p class="theme-desc">최종 면접 20분 전! 포트폴리오와 면접 대응 단서를 맞춰 면접장에 입실하라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="07-employment">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★☆☆</span>
             <span>7단계 · 20분</span>
@@ -153,16 +161,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="추리">
+      <article class="theme-card" data-genre="추리" data-theme-id="08-kepco">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 08</span>
             <span class="badge badge-mystery">추리</span>
           </div>
           <h2 class="theme-title">니가 한전에 간다고?</h2>
-          <p class="theme-desc">한국전력공사 고졸 공채 추천자 명단 유출 사건! 조작된 NCS 점수와 진범을 추적하라.</p>
+          <p class="theme-desc">한전 고졸 공채 추천 명단 조작 사건! 접속 로그와 알리바이를 대조해 진범을 밝혀라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="08-kepco">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★★☆</span>
             <span>7단계 · 20분</span>
@@ -171,16 +180,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="추리">
+      <article class="theme-card" data-genre="추리" data-theme-id="09-samsung">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 09</span>
             <span class="badge badge-mystery">추리</span>
           </div>
           <h2 class="theme-title">미쳤어?! 삼성전자</h2>
-          <p class="theme-desc">삼성전자 마이스터·특성화고 채용 산학장학생 추천서 도난 사건! 5명의 용의자 중 범인을 찾아라.</p>
+          <p class="theme-desc">산학장학생 추천서 도난 사건! 금고 로그와 실습 키트 기록으로 범인과 은닉처를 찾아라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="09-samsung">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★★★</span>
             <span>7단계 · 20분</span>
@@ -189,16 +199,17 @@
         </div>
       </article>
     
-      <article class="theme-card" data-genre="추리">
+      <article class="theme-card" data-genre="추리" data-theme-id="10-shipyard">
         <div>
           <div class="theme-card-top">
             <span class="theme-num">THEME 10</span>
             <span class="badge badge-mystery">추리</span>
           </div>
           <h2 class="theme-title">거제 조선소의 비밀 설계도</h2>
-          <p class="theme-desc">거제 핵심 산업인 친환경 LNG 선박의 신형 설계 도면이 암호화되었다! 도면을 해독해 진수식을 성사시켜라.</p>
+          <p class="theme-desc">친환경 선박 설계 도면 암호 해독 작전! 블록·선급·도크 단서를 풀어 진수식을 준비하라.</p>
         </div>
         <div>
+          <div class="best-record-pill" data-record-slot="10-shipyard">개인 최고 기록: 없음</div>
           <div class="theme-meta">
             <span>난이도 ★★★★★</span>
             <span>7단계 · 20분</span>
@@ -212,8 +223,12 @@
 
   <script>
     function filterThemes(genre, btn) {
-      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
 
       document.querySelectorAll('.theme-card').forEach(card => {
         if (genre === '전체' || card.dataset.genre === genre) {
@@ -223,6 +238,23 @@
         }
       });
     }
+
+    function renderBestRecords() {
+      document.querySelectorAll('[data-record-slot]').forEach(el => {
+        const tid = el.getAttribute('data-record-slot');
+        try {
+          const raw = localStorage.getItem('geoje_escape_best_v2_' + tid);
+          if (raw) {
+            const rec = JSON.parse(raw);
+            const m = String(Math.floor(rec.elapsedSec / 60)).padStart(2, '0');
+            const s = String(rec.elapsedSec % 60).padStart(2, '0');
+            el.textContent = `🏅 개인 최단 기록: ${m}:${s} (${rec.nickname})`;
+          }
+        } catch (_) {}
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', renderBestRecords);
   </script>
 </body>
 </html>
