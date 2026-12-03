@@ -8,15 +8,16 @@
     return;
   }
 
-  const ROLE_TITLES = ["팀장", "공고1", "공고2", "공고3", "공고4"];
+  const ROLE_TITLES = ["팀장", "", "", "", ""];
 
-  // 역할 표시: 팀전은 P1(팀장/참가자명) 형태, 개인 기록전은 P1(팀장) 형태
+  // 역할 표시: P1팀장(참가자이름), P2(참가자이름), P3(참가자이름), P4(참가자이름), P5(참가자이름)
   function roleLabel(idx) {
-    const title = ROLE_TITLES[idx] || ROLE_TITLES[0];
-    if (state.mode === "solo") return `P${idx + 1}(${title})`;
     const p = state.players[idx];
-    const who = p && p.name ? p.name : (idx === state.myRoleIndex && state.nickname ? state.nickname : "대기중");
-    return `P${idx + 1}(${title}/${who})`;
+    const who = (p && p.name) ? p.name : (idx === state.myRoleIndex && state.nickname ? state.nickname : "대기중");
+    if (idx === 0) {
+      return `P1팀장(${who})`;
+    }
+    return `P${idx + 1}(${who})`;
   }
 
   const STORAGE_ROOM_PREFIX = "geoje_escape_room_v2_";
