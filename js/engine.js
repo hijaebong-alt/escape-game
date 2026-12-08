@@ -1050,12 +1050,18 @@
       const binaryRows = Array.isArray(step.visual.binaryRows)
         ? step.visual.binaryRows.map(([label, bits]) => `<div class="evidence-binary-row"><strong>${escapeTextForDisplay(label)}</strong><span class="evidence-bits" role="img" aria-label="${escapeTextForDisplay(label)}: ${escapeTextForDisplay(bits)}">${String(bits).split("").map((bit) => `<i class="${bit === "1" ? "is-on" : ""}"></i>`).join("")}</span></div>`).join("")
         : "";
+      const colorBands = Array.isArray(step.visual.colorBands)
+        ? `<div class="evidence-color-bands" role="img" aria-label="${step.visual.colorBands.map(([, , name]) => escapeTextForDisplay(name)).join(", ")}">${step.visual.colorBands.map(([label, color, name]) => `<div class="evidence-color-band"><span>${escapeTextForDisplay(label)}</span><i style="--band-color:${escapeTextForDisplay(color)}" aria-label="${escapeTextForDisplay(name)}"></i></div>`).join("")}</div>`
+        : "";
+      const mapRows = Array.isArray(step.visual.mapRows)
+        ? `<div class="evidence-map" role="grid" aria-label="${escapeTextForDisplay(step.visual.title || "안내도")}">${step.visual.mapRows.map((row) => `<div class="evidence-map-row" style="grid-template-columns:repeat(${row.length},minmax(0,1fr))">${row.map((cell) => `<span role="gridcell" class="${cell === "★" ? "map-marked" : ""}">${escapeTextForDisplay(cell)}</span>`).join("")}</div>`).join("")}</div>`
+        : "";
       const rows = step.visual.items.map((item, idx) => {
         const label = Array.isArray(item) ? item[0] : item.label;
         const value = Array.isArray(item) ? item[1] : item.value;
         return `<div class="evidence-row"><span class="evidence-index">${String(idx + 1).padStart(2, "0")}</span><strong>${escapeTextForDisplay(label)}</strong><span>${escapeTextForDisplay(value)}</span></div>`;
       }).join("");
-      return `<figure class="evidence-visual"><figcaption>${escapeTextForDisplay(step.visual.title || "현장 증거")}</figcaption>${binaryRows}${rows}</figure>`;
+      return `<figure class="evidence-visual"><figcaption>${escapeTextForDisplay(step.visual.title || "현장 증거")}</figcaption>${colorBands}${mapRows}${binaryRows}${rows}</figure>`;
     }
     if (Array.isArray(step.audioPattern)) {
       return `<div class="audio-evidence"><div><strong>◖ ${escapeTextForDisplay(step.audioLabel || "현장 녹음")}</strong><p>소리의 길이와 묶음 사이의 간격을 구분하세요.</p></div><button type="button" class="btn btn-outline btn-sm" onclick="EscapeEngine.playAudioClue()">▶ 녹음 재생</button></div>`;

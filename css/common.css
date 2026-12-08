@@ -404,6 +404,42 @@ a {
   background: linear-gradient(145deg, #67e8f9, #818cf8);
   box-shadow: 0 0 8px rgba(103, 232, 249, 0.28);
 }
+.evidence-color-bands {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 8px;
+}
+.evidence-color-band { display: grid; justify-items: center; gap: 6px; color: #cbd5e1; font-size: 0.72rem; }
+.evidence-color-band i {
+  width: 34px;
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 5px;
+  background: var(--band-color);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+.evidence-map { display: grid; gap: 4px; margin: 8px 0 14px; }
+.evidence-map-row { display: grid; gap: 4px; }
+.evidence-map-row span {
+  display: grid;
+  min-height: 42px;
+  padding: 5px;
+  place-items: center;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.8);
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  text-align: center;
+}
+.evidence-map-row span.map-marked {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+  font-size: 1.2rem;
+  font-weight: 900;
+}
 .evidence-index {
   display: grid;
   width: 28px;
