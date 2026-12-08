@@ -9,6 +9,7 @@
   --accent-horror: #ef4444;
   --accent-drama: #3b82f6;
   --accent-mystery: #a855f7;
+  --accent-learning: #14b8a6;
   --accent-primary: #10b981;
 }
 
@@ -49,6 +50,13 @@ body.theme-bg-mystery {
     radial-gradient(circle at 20% 18%, rgba(168, 85, 247, 0.2), transparent 45%),
     radial-gradient(circle at 80% 78%, rgba(56, 189, 248, 0.14), transparent 48%),
     linear-gradient(180deg, #090712 0%, #110d20 55%, #07060e 100%);
+}
+
+body.theme-bg-learning {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(20, 184, 166, 0.2), transparent 45%),
+    radial-gradient(circle at 82% 85%, rgba(8, 145, 178, 0.18), transparent 50%),
+    linear-gradient(180deg, #071315 0%, #0b1c20 55%, #071012 100%);
 }
 
 a {
@@ -101,6 +109,7 @@ a {
 .badge-horror { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
 .badge-drama { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
 .badge-mystery { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+.badge-learning { background: rgba(20, 184, 166, 0.16); color: #99f6e4; border: 1px solid rgba(20, 184, 166, 0.42); }
 
 .db-status-pill {
   display: inline-flex;
@@ -145,6 +154,7 @@ a {
 .btn-horror { background: var(--accent-horror); color: #fff; }
 .btn-drama { background: var(--accent-drama); color: #fff; }
 .btn-mystery { background: var(--accent-mystery); color: #fff; }
+.btn-learning { background: var(--accent-learning); color: #042321; }
 .btn-full { width: 100%; }
 .btn-sm { padding: 8px 12px; font-size: 0.84rem; border-radius: 8px; }
 

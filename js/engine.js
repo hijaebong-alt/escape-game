@@ -455,6 +455,8 @@
         ? "theme-bg-horror"
         : genre === "드라마"
         ? "theme-bg-drama"
+         : genre === "학습"
+        ? "theme-bg-learning"
         : "theme-bg-mystery";
     document.body.classList.add(bgClass);
 
@@ -463,6 +465,8 @@
         ? "badge-horror"
         : genre === "드라마"
         ? "badge-drama"
+         : genre === "학습"
+        ? "badge-learning"
         : "badge-mystery";
 
     const best = getBestRecord(data.id);
