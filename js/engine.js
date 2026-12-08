@@ -1045,6 +1045,24 @@
       });
   }
 
+  function renderEvidenceMedia(step) {
+    if (step.visual && Array.isArray(step.visual.items)) {
+      const binaryRows = Array.isArray(step.visual.binaryRows)
+        ? step.visual.binaryRows.map(([label, bits]) => `<div class="evidence-binary-row"><strong>${escapeTextForDisplay(label)}</strong><span class="evidence-bits" role="img" aria-label="${escapeTextForDisplay(label)}: ${escapeTextForDisplay(bits)}">${String(bits).split("").map((bit) => `<i class="${bit === "1" ? "is-on" : ""}"></i>`).join("")}</span></div>`).join("")
+        : "";
+      const rows = step.visual.items.map((item, idx) => {
+        const label = Array.isArray(item) ? item[0] : item.label;
+        const value = Array.isArray(item) ? item[1] : item.value;
+        return `<div class="evidence-row"><span class="evidence-index">${String(idx + 1).padStart(2, "0")}</span><strong>${escapeTextForDisplay(label)}</strong><span>${escapeTextForDisplay(value)}</span></div>`;
+      }).join("");
+      return `<figure class="evidence-visual"><figcaption>${escapeTextForDisplay(step.visual.title || "현장 증거")}</figcaption>${binaryRows}${rows}</figure>`;
+    }
+    if (Array.isArray(step.audioPattern)) {
+      return `<div class="audio-evidence"><div><strong>◖ ${escapeTextForDisplay(step.audioLabel || "현장 녹음")}</strong><p>소리의 길이와 묶음 사이의 간격을 구분하세요.</p></div><button type="button" class="btn btn-outline btn-sm" onclick="EscapeEngine.playAudioClue()">▶ 녹음 재생</button></div>`;
+    }
+    return "";
+  }
+
   function renderStep() {
     if (state.isFinished) return;
     state.isSubmitting = false;
@@ -1165,6 +1183,7 @@
       <p style="color:#cbd5e1; font-size:0.93rem; margin-bottom:16px;">${escapeTextForDisplay(
         step.question
       )}</p>
+      ${renderEvidenceMedia(step)}
       ${interactiveHtml}
       <div id="feedbackToast" class="feedback-toast" role="status" aria-live="polite"></div>
     `;
@@ -1321,6 +1340,44 @@
   }
 
   window.EscapeEngine = {
+    playAudioClue() {
+      const step = data.steps[state.currentStep];
+      if (!step || !Array.isArray(step.audioPattern)) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        showFeedback("이 브라우저에서는 오디오 재생을 지원하지 않습니다.", false);
+        return;
+      }
+      const context = new AudioContextClass();
+      const startAt = context.currentTime + 0.08;
+      let cursor = startAt;
+      const unit = 0.14;
+      step.audioPattern.forEach((symbol) => {
+        if (symbol === "/") {
+          cursor += unit * 5;
+          return;
+        }
+        if (symbol === " ") {
+          cursor += unit * 2;
+          return;
+        }
+        const duration = symbol === "-" ? unit * 3 : unit;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = 680;
+        gain.gain.setValueAtTime(0.0001, cursor);
+        gain.gain.linearRampToValueAtTime(0.11, cursor + 0.015);
+        gain.gain.setValueAtTime(0.11, cursor + duration - 0.02);
+        gain.gain.linearRampToValueAtTime(0.0001, cursor + duration);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(cursor);
+        oscillator.stop(cursor + duration);
+        cursor += duration + unit;
+      });
+      window.setTimeout(() => context.close(), Math.max(600, (cursor - startAt) * 1000 + 250));
+    },
     selectMode(mode) {
       state.mode = mode;
       const nameInput = document.getElementById("playerNameInput");
